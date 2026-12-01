@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { IconUpload } from '../icons'
 import { uploadTrack } from '@/lib/upload'
+import { LinkImport } from './LinkImport'
 import { useCan, useRoomContext, useRoomState } from './RoomContext'
 
 interface Job {
@@ -51,6 +52,7 @@ export function Uploader() {
       </button>
       <input ref={input} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" multiple hidden
         onChange={(e) => { if (e.target.files) start(e.target.files); e.target.value = '' }} />
+      <LinkImport />
       {jobs.map((j) => (
         <div key={j.id} className="flex flex-col gap-1.5 rounded-[14px] bg-surface px-3.5 py-3">
           <div className="flex justify-between gap-3 text-[13px]">

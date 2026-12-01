@@ -24,7 +24,7 @@ export function roomState(over: Partial<RoomState> = {}): RoomState {
   }
 }
 
-export function mountRoom(state: RoomState = roomState()) {
+export function mountRoom(state: RoomState = roomState(), opts: { importsEnabled?: boolean } = {}) {
   FakeWebSocket.instances = []
   const ctx = new FakeAudioContext()
   const store = createRoomStore()
@@ -39,7 +39,7 @@ export function mountRoom(state: RoomState = roomState()) {
   controller.joinRoom(state.code, 'd', 'Velvet Otter')
   ws.receive({ type: 'welcome', memberId: 'me', state, serverTime: 1000 })
   const sent = () => ws.sent.map((d) => JSON.parse(d)).filter((m) => m.type !== 'ping')
-  const wrap = (ui: React.ReactNode) => <RoomProvider controller={controller} store={store}>{ui}</RoomProvider>
+  const wrap = (ui: React.ReactNode) => <RoomProvider controller={controller} store={store} importsEnabled={opts.importsEnabled}>{ui}</RoomProvider>
   const cleanup = () => controller.dispose()
   return { ctx, store, controller, ws, sent, wrap, cleanup, spy: vi.fn() }
 }

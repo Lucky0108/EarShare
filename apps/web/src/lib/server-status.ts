@@ -6,9 +6,16 @@ export type ServerStatus = 'checking' | 'waking' | 'up'
 const WAKING_AFTER_MS = 1500
 const POLL_MS = 3000
 
-/** The free server sleeps when idle; this tracks whether it has woken up yet. */
-export function useServerStatus(serverUrl: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): ServerStatus {
+export interface ServerInfo {
+  status: ServerStatus
+  /** Whether the server can add songs from links. */
+  imports: boolean
+}
+
+/** The free server sleeps when idle; this tracks whether it has woken up yet, and what it supports. */
+export function useServerStatus(serverUrl: string, fetchImpl: typeof fetch = (...a) => fetch(...a)): ServerInfo {
   const [status, setStatus] = useState<ServerStatus>('checking')
+  const [imports, setImports] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -19,7 +26,10 @@ export function useServerStatus(serverUrl: string, fetchImpl: typeof fetch = (..
       try {
         const res = await fetchImpl(`${serverUrl.replace(/\/$/, '')}/health`, { cache: 'no-store' })
         if (res.ok && !cancelled) {
+          const body = (await res.json().catch(() => ({}))) as { imports?: unknown }
+          if (cancelled) return
           clearTimeout(wakingTimer)
+          setImports(body.imports === true)
           return setStatus('up')
         }
       } catch {
@@ -36,5 +46,5 @@ export function useServerStatus(serverUrl: string, fetchImpl: typeof fetch = (..
     }
   }, [serverUrl, fetchImpl])
 
-  return status
+  return { status, imports }
 }

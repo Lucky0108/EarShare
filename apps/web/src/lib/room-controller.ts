@@ -107,6 +107,8 @@ export class RoomController {
   moveListener = (listener: Point) => this.send({ type: 'spatial', listener })
   moveDevice = (memberId: string, pos: Point) => this.send({ type: 'spatial', device: { memberId, pos } })
   setSpatial = (enabled: boolean) => this.send({ type: 'spatial', enabled })
+  importLink = (url: string) => this.send({ type: 'import', url })
+  dismissImport = (id: string) => this.send({ type: 'importDismiss', id })
 
   /** Current track position as the room hears it, in seconds. */
   position(): number {

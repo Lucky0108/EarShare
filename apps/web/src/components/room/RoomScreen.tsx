@@ -17,7 +17,7 @@ export function RoomScreen({ code, slots = {} }: { code: string; slots?: ShellSl
   const [deviceId, setDeviceId] = useState('')
 
   useEffect(() => {
-    if (server !== 'up') return
+    if (server.status !== 'up') return
     const id = getDeviceId()
     const c = new RoomController({ serverUrl: SERVER_URL, store })
     if (code === 'new') c.createRoom(id, getName())
@@ -25,7 +25,7 @@ export function RoomScreen({ code, slots = {} }: { code: string; slots?: ShellSl
     setDeviceId(id)
     setController(c)
     return () => c.dispose()
-  }, [server, code, store])
+  }, [server.status, code, store])
 
   const room = useRoom(store, (s) => s.room)
   const ended = useRoom(store, (s) => s.ended)
@@ -36,11 +36,11 @@ export function RoomScreen({ code, slots = {} }: { code: string; slots?: ShellSl
   }, [room, code])
 
   if (ended) return <RoomEnded code={code === 'new' ? '' : code} />
-  if (server !== 'up') return <WakingUp />
+  if (server.status !== 'up') return <WakingUp />
   if (!controller || !room) return <Connecting />
 
   return (
-    <RoomProvider controller={controller} store={store} serverUrl={SERVER_URL} deviceId={deviceId}>
+    <RoomProvider controller={controller} store={store} serverUrl={SERVER_URL} deviceId={deviceId} importsEnabled={server.imports}>
       <RoomShell {...slots} />
     </RoomProvider>
   )
