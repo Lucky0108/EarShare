@@ -2,11 +2,12 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_IMPORT_SECONDS, MAX_UPLOAD_BYTES, parseMediaLink, type ImportEntry, type Track } from '@musync/core'
+import { MAX_IMPORT_SECONDS, MAX_UPLOAD_BYTES, parseMediaLink, type ImportEntry, type MediaLink, type Track } from '@musync/core'
 import type { RoomManager } from '../rooms/manager'
 import { trackKey, type Storage } from '../storage'
 import { ImportError, importErrorMessage } from './errors'
 import type { AudioFetcher } from './fetcher'
+import { resolveShortLink } from './shortlink'
 
 export const ROOM_IMPORT_LIMIT = 3
 export const MEMBER_IMPORT_LIMIT = 2
@@ -24,10 +25,13 @@ interface Options {
   failedTtlMs?: number
   tmpRoot?: string
   log?: (msg: string) => void
+  /** Expands short share links; injectable for tests. */
+  resolveLink?: (link: MediaLink, signal: AbortSignal) => Promise<MediaLink>
 }
 
 interface Job {
   code: string
+  link: MediaLink
   entry: ImportEntry
   controller: AbortController
 }
@@ -46,6 +50,7 @@ export class ImportService {
   private readonly failedTtlMs: number
   private readonly tmpRoot: string
   private readonly log: (msg: string) => void
+  private readonly resolveLink: (link: MediaLink, signal: AbortSignal) => Promise<MediaLink>
 
   constructor(
     private readonly manager: RoomManager,
@@ -59,6 +64,7 @@ export class ImportService {
     this.failedTtlMs = opts.failedTtlMs ?? FAILED_IMPORT_TTL_MS
     this.tmpRoot = opts.tmpRoot ?? tmpdir()
     this.log = opts.log ?? ((msg) => console.log(msg))
+    this.resolveLink = opts.resolveLink ?? ((link, signal) => resolveShortLink(link, signal))
     manager.onExpire((code) => this.cancelRoom(code))
   }
 
@@ -73,10 +79,10 @@ export class ImportService {
     if (pending.length >= ROOM_IMPORT_LIMIT) return ROOM_LIMIT_MESSAGE
 
     const entry: ImportEntry = {
-      id: randomUUID(), videoId: link.videoId, title: null, addedBy: memberId, status: 'waiting', error: null, startedAt: this.now(),
+      id: randomUUID(), source: link.source, mediaId: link.id, title: null, addedBy: memberId, status: 'waiting', error: null, startedAt: this.now(),
     }
     this.manager.apply(code, { type: 'importAdded', entry })
-    this.waiting.push({ code, entry, controller: new AbortController() })
+    this.waiting.push({ code, link, entry, controller: new AbortController() })
     this.pump()
     return null
   }
@@ -154,15 +160,16 @@ export class ImportService {
     const { code, entry } = job
     if (!this.alive(job)) return
     this.update(job, { status: 'fetching' })
-    this.log(`import ${entry.videoId} started (rss ${rssMb()} MB)`)
+    this.log(`import ${job.link.url} started (rss ${rssMb()} MB)`)
     let dir: string | undefined
     try {
-      const probe = await this.withTimeout(job, this.probeTimeoutMs, () => this.fetcher.probe(entry.videoId, job.controller.signal))
+      const link = await this.withTimeout(job, this.probeTimeoutMs, () => this.resolveLink(job.link, job.controller.signal))
+      const probe = await this.withTimeout(job, this.probeTimeoutMs, () => this.fetcher.probe(link, job.controller.signal))
       if (probe.durationSec > MAX_IMPORT_SECONDS) throw new ImportError('too_long', `duration ${probe.durationSec}s`)
       this.update(job, { title: probe.title })
       dir = await mkdtemp(join(this.tmpRoot, 'musync-import-'))
       const destDir = dir
-      const audio = await this.withTimeout(job, this.downloadTimeoutMs, () => this.fetcher.download(entry.videoId, destDir, job.controller.signal))
+      const audio = await this.withTimeout(job, this.downloadTimeoutMs, () => this.fetcher.download(link, destDir, job.controller.signal))
       if (audio.sizeBytes > MAX_UPLOAD_BYTES) throw new ImportError('too_long', `${audio.sizeBytes} bytes`)
       if (!this.alive(job)) return
 
@@ -179,13 +186,13 @@ export class ImportService {
       }
       this.manager.apply(code, { type: 'importRemoved', id: entry.id })
       this.manager.apply(code, { type: 'trackAdded', track })
-      this.log(`import ${entry.videoId} done, ${sizeBytes} bytes (rss ${rssMb()} MB)`)
+      this.log(`import ${job.link.url} done, ${sizeBytes} bytes (rss ${rssMb()} MB)`)
     } catch (err) {
       const kind = err instanceof ImportError ? err.kind : 'failed'
       const detail = err instanceof ImportError ? err.detail : String(err)
-      this.log(`import ${entry.videoId} failed: ${kind} ${detail} (rss ${rssMb()} MB)`)
+      this.log(`import ${job.link.url} failed: ${kind} ${detail} (rss ${rssMb()} MB)`)
       if (!this.alive(job)) return
-      this.update(job, { status: 'failed', error: importErrorMessage(kind) })
+      this.update(job, { status: 'failed', error: importErrorMessage(kind, job.link.source) })
       const key = `${code}:${entry.id}`
       this.failedTimers.set(key, setTimeout(() => this.removeEntry(code, entry.id), this.failedTtlMs))
     } finally {

@@ -7,7 +7,7 @@ Turn every phone, tablet and laptop in a room into one synchronized sound system
 - **Rooms with a code or link.** No accounts. Everyone gets a random, re-rollable name.
 - **Millisecond-level sync.** Play, pause, seek, next and previous land on every device together.
 - **Shared queue.** Anyone in the room can upload MP3, M4A, AAC, WAV, OGG or FLAC files (up to 30 MB each) and reorder them.
-- **Add from a link.** Paste a YouTube or YouTube Music link and the server fetches the song's audio into the queue.
+- **Add from a link.** Paste a YouTube, YouTube Music or SoundCloud link and the server fetches the song's audio into the queue.
 - **People panel.** Shows who is connected, who the host is and each device's latency.
 - **Room map (spatial audio).** Drag a virtual listener around; each device's volume follows its distance.
 - **Host controls.** Switch between "everyone controls" and "host only", and hand host to someone else.
@@ -70,10 +70,11 @@ Web (`apps/web`): `NEXT_PUBLIC_SERVER_URL`, the server's public URL.
 
 ## Adding songs from links
 
-The server uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and ffmpeg to fetch a video's audio as M4A, stores it like an upload and queues it. One fetch runs at a time; songs can be up to 20 minutes. If yt-dlp or ffmpeg is missing, the server starts with link imports off and the web app hides the field.
+The server uses [yt-dlp](https://github.com/yt-dlp/yt-dlp) and ffmpeg to fetch a YouTube or SoundCloud song's audio as M4A, stores it like an upload and queues it. One fetch runs at a time; songs can be up to 20 minutes. If yt-dlp or ffmpeg is missing, the server starts with link imports off and the web app hides the field.
 
 - **Keep yt-dlp current.** YouTube changes often and old versions stop working. On Render, use *Manual Deploy → Clear build cache & deploy* to pull the latest release.
 - **If fetches fail with "YouTube is blocking the server".** Cloud servers get bot checks. Sign in to YouTube in a browser with a *spare* Google account (it may get flagged, so never use your personal one), export its cookies with a "cookies.txt" browser extension, then run `base64 -w0 cookies.txt` and paste the output into `YTDLP_COOKIES`. Refresh it when it stops working.
+- SoundCloud short links (`on.soundcloud.com/…`) and private `s-…` links work. Playlists don't, and SoundCloud Go+ songs that only offer a 30-second preview are refused.
 - Downloading from YouTube is against its terms of service. This feature is meant for private use; turn it off with `LINK_IMPORTS=off` for anything public.
 
 ## Deploying for free

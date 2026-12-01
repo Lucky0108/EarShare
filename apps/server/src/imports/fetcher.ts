@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { MAX_IMPORT_SECONDS, canonicalVideoUrl } from '@musync/core'
+import { MAX_IMPORT_SECONDS, type MediaLink } from '@musync/core'
 import { ImportError, classifyYtDlpError } from './errors'
 
 export interface Probe {
@@ -17,8 +17,8 @@ export interface FetchedAudio {
 
 /** Gets audio for a video id. The server only depends on this, so another source can replace yt-dlp later. */
 export interface AudioFetcher {
-  probe(videoId: string, signal: AbortSignal): Promise<Probe>
-  download(videoId: string, destDir: string, signal: AbortSignal): Promise<FetchedAudio>
+  probe(link: MediaLink, signal: AbortSignal): Promise<Probe>
+  download(link: MediaLink, destDir: string, signal: AbortSignal): Promise<FetchedAudio>
 }
 
 export interface YtDlpOptions {
@@ -104,14 +104,21 @@ export class YtDlpFetcher implements AudioFetcher {
     return res.stdout
   }
 
-  async probe(videoId: string, signal: AbortSignal): Promise<Probe> {
-    const out = await this.ytdlp(['-J', ...this.baseArgs(), canonicalVideoUrl(videoId)], signal)
-    let info: { title?: unknown; duration?: unknown; live_status?: unknown; is_live?: unknown }
+  async probe(link: MediaLink, signal: AbortSignal): Promise<Probe> {
+    const out = await this.ytdlp(['-J', ...this.baseArgs(), link.url], signal)
+    let info: {
+      _type?: unknown; title?: unknown; duration?: unknown; live_status?: unknown; is_live?: unknown
+      formats?: Array<{ format_id?: unknown; format_note?: unknown }>
+    }
     try {
       info = JSON.parse(out)
     } catch {
       throw new ImportError('failed', 'yt-dlp printed invalid JSON')
     }
+    if (info._type === 'playlist') throw new ImportError('playlist')
+    // SoundCloud Go+ songs only offer a 30-second preview to people who aren't subscribed.
+    const formats = Array.isArray(info.formats) ? info.formats : []
+    if (formats.length && formats.every((f) => /preview/i.test(`${f.format_id ?? ''} ${f.format_note ?? ''}`))) throw new ImportError('preview')
     if (info.is_live === true || info.live_status === 'is_live' || info.live_status === 'is_upcoming') throw new ImportError('live')
     const durationSec = typeof info.duration === 'number' ? info.duration : 0
     if (durationSec > MAX_IMPORT_SECONDS) throw new ImportError('too_long', `duration ${durationSec}s`)
@@ -119,10 +126,13 @@ export class YtDlpFetcher implements AudioFetcher {
     return { title, durationSec }
   }
 
-  async download(videoId: string, destDir: string, signal: AbortSignal): Promise<FetchedAudio> {
+  async download(link: MediaLink, destDir: string, signal: AbortSignal): Promise<FetchedAudio> {
     const log = await this.ytdlp([
-      '-f', 'bestaudio[ext=m4a]/bestaudio', '--max-filesize', '30M', '--no-part',
-      '-o', join(destDir, 'source.%(ext)s'), ...this.baseArgs(), canonicalVideoUrl(videoId),
+      // Never pick a 30-second preview, even when the full streams are protected and skipped.
+      '-f', 'bestaudio[ext=m4a][format_id!*=preview]/bestaudio[format_id!*=preview]', '--max-filesize', '30M', '--no-part',
+      // yt-dlp turns ffmpeg off when given a bare name it can't find on disk, so pass real paths only.
+      ...(/[/\\]/.test(this.opts.ffmpegPath) ? ['--ffmpeg-location', this.opts.ffmpegPath] : []),
+      '-o', join(destDir, 'source.%(ext)s'), ...this.baseArgs(), link.url,
     ], signal)
     const source = (await readdir(destDir)).find((f) => f.startsWith('source.'))
     // Over --max-filesize, yt-dlp skips the file, says so on stdout and still exits 0.

@@ -87,8 +87,8 @@ Each failure maps to one short message:
 | Cause | Message |
 | --- | --- |
 | Not a recognised link | That doesn't look like a YouTube link. |
-| Private, removed, or region-blocked video | That video isn't available. |
-| Age-restricted or members-only | That video needs a sign-in, so it can't be added. |
+| Private, removed, or region-blocked video | That song isn't available. |
+| Age-restricted or members-only | That song needs a sign-in, so it can't be added. |
 | Live stream or premiere | Live streams can't be added. |
 | Over 20 minutes or over 30 MB | That's too long. Songs can be up to 20 minutes. |
 | Bot check / sign-in demanded / HTTP 403 / 429 | YouTube is blocking the server right now. Try again later. |
@@ -122,3 +122,12 @@ The waiting status; refusals sent only to the paster; cancel on room expiry; per
 ## Left to the builder
 
 Exact component layout inside the Add songs panel (follow the existing look), file and module names, how the fake fetcher is injected, and the exact yt-dlp flags beyond those named above.
+
+## Addendum: SoundCloud links (2026-12-01, requested by Lakshay)
+
+SoundCloud song links work the same way as YouTube ones.
+
+- Accepted: `soundcloud.com/<artist>/<track>` (also `www.` and `m.`), private `…/<track>/s-<token>` links, and `on.soundcloud.com/<code>` short links. Query strings such as `?si=` and `?in=` are ignored. Artist pages, `sets` (playlists), `likes` and SoundCloud's own pages are refused.
+- Short links are expanded by the server itself, which reads the redirect without following it and re-validates the target. The downloader only ever sees a URL rebuilt from validated parts.
+- New failure reasons: a playlist ("That's a playlist. Paste a link to a single song.") and a Go+ song that only offers a 30-second preview ("SoundCloud only shares a 30-second preview of that song, so it can't be added."). The "blocked" message names the right service.
+- Import rows carry `source` (`youtube` or `soundcloud`) and `mediaId` in place of `videoId`.

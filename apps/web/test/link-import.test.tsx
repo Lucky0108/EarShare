@@ -9,7 +9,7 @@ let teardown: () => void = () => {}
 afterEach(() => { cleanup(); teardown() })
 
 const LINK = 'https://youtu.be/dQw4w9WgXcQ'
-const field = () => screen.getByPlaceholderText('Paste a YouTube or YouTube Music link') as HTMLInputElement
+const field = () => screen.getByPlaceholderText('Paste a YouTube or SoundCloud link') as HTMLInputElement
 
 describe('LinkImport', () => {
   test('is hidden when the server has imports off', () => {
@@ -32,7 +32,7 @@ describe('LinkImport', () => {
     render(r.wrap(<LinkImport />))
     fireEvent.change(field(), { target: { value: 'hello' } })
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
-    expect(screen.getByRole('alert').textContent).toBe("That doesn't look like a YouTube link.")
+    expect(screen.getByRole('alert').textContent).toBe("That doesn't look like a YouTube or SoundCloud link.")
     expect(r.sent().filter((m) => m.type === 'import')).toEqual([])
   })
 
@@ -49,6 +49,15 @@ describe('LinkImport', () => {
     expect(r.sent().filter((m) => m.type === 'import')).toHaveLength(2)
   })
 
+  test('a SoundCloud short link is accepted', () => {
+    const r = mountRoom(roomState(), { importsEnabled: true })
+    teardown = r.cleanup
+    render(r.wrap(<LinkImport />))
+    fireEvent.change(field(), { target: { value: 'https://on.soundcloud.com/AbC12' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    expect(r.sent().at(-1)).toEqual({ type: 'import', url: 'https://on.soundcloud.com/AbC12' })
+  })
+
   test('shows a refusal from the server', () => {
     const r = mountRoom(roomState(), { importsEnabled: true })
     teardown = r.cleanup
@@ -60,7 +69,7 @@ describe('LinkImport', () => {
 
 describe('ImportRows', () => {
   const entry = (over: Partial<ImportEntry>): ImportEntry => ({
-    id: 'i1', videoId: 'dQw4w9WgXcQ', title: null, addedBy: 'me', status: 'waiting', error: null, startedAt: 1, ...over,
+    id: 'i1', source: 'youtube', mediaId: 'dQw4w9WgXcQ', title: null, addedBy: 'me', status: 'waiting', error: null, startedAt: 1, ...over,
   })
 
   test('shows waiting and fetching rows with who added them', () => {
@@ -78,10 +87,10 @@ describe('ImportRows', () => {
   })
 
   test('a failed row shows the reason and the adder can dismiss it', () => {
-    const r = mountRoom(roomState({ imports: [entry({ status: 'failed', error: "That video isn't available." })] }))
+    const r = mountRoom(roomState({ imports: [entry({ status: 'failed', error: "That song isn't available." })] }))
     teardown = r.cleanup
     render(r.wrap(<ImportRows />))
-    expect(screen.getByRole('alert').textContent).toBe("That video isn't available.")
+    expect(screen.getByRole('alert').textContent).toBe("That song isn't available.")
     fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
     expect(r.sent().at(-1)).toEqual({ type: 'importDismiss', id: 'i1' })
   })
@@ -97,7 +106,7 @@ describe('ImportRows', () => {
 describe('Queue with imports', () => {
   test('shows the paste field and fetching rows, without the empty message', async () => {
     const { Queue } = await import('@/components/room/Queue')
-    const r = mountRoom(roomState({ queue: [], imports: [{ id: 'i1', videoId: 'dQw4w9WgXcQ', title: null, addedBy: 'me', status: 'fetching', error: null, startedAt: 1 }] }), { importsEnabled: true })
+    const r = mountRoom(roomState({ queue: [], imports: [{ id: 'i1', source: 'youtube', mediaId: 'dQw4w9WgXcQ', title: null, addedBy: 'me', status: 'fetching', error: null, startedAt: 1 }] }), { importsEnabled: true })
     teardown = r.cleanup
     render(r.wrap(<Queue />))
     expect(field()).toBeTruthy()

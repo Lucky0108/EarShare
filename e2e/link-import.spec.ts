@@ -17,7 +17,7 @@ test('a pasted link becomes a song both devices can play', async ({ browser }) =
   await enableSound(b)
   await expect(b.getByText('2 here')).toBeVisible()
 
-  await a.getByPlaceholder('Paste a YouTube or YouTube Music link').first().fill('https://youtu.be/dQw4w9WgXcQ')
+  await a.getByPlaceholder('Paste a YouTube or SoundCloud link').first().fill('https://youtu.be/dQw4w9WgXcQ')
   await a.getByRole('button', { name: 'Add', exact: true }).first().click()
 
   await expect(a.getByRole('button', { name: 'Play Test Song' })).toBeVisible()

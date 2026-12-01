@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ImportService } from '../src/imports/service'
 import { ImportError } from '../src/imports/errors'
+import type { MediaLink } from '@musync/core'
 import type { AudioFetcher, FetchedAudio, Probe } from '../src/imports/fetcher'
 import { RoomManager } from '../src/rooms/manager'
 import { LocalStorage } from '../src/storage/local'
@@ -19,15 +20,15 @@ function deferred<T>() {
 
 /** A fetcher whose every call waits until the test settles it. */
 class FakeFetcher implements AudioFetcher {
-  probes: Array<{ videoId: string; signal: AbortSignal; d: ReturnType<typeof deferred<Probe>> }> = []
+  probes: Array<{ link: MediaLink; signal: AbortSignal; d: ReturnType<typeof deferred<Probe>> }> = []
   downloads: Array<{ destDir: string; signal: AbortSignal; d: ReturnType<typeof deferred<void>> }> = []
-  probe(videoId: string, signal: AbortSignal) {
+  probe(link: MediaLink, signal: AbortSignal) {
     const d = deferred<Probe>()
     signal.addEventListener('abort', () => d.reject(new ImportError('failed', 'aborted')))
-    this.probes.push({ videoId, signal, d })
+    this.probes.push({ link, signal, d })
     return d.promise
   }
-  async download(_id: string, destDir: string, signal: AbortSignal): Promise<FetchedAudio> {
+  async download(_link: MediaLink, destDir: string, signal: AbortSignal): Promise<FetchedAudio> {
     const d = deferred<void>()
     signal.addEventListener('abort', () => d.reject(new ImportError('failed', 'aborted')))
     this.downloads.push({ destDir, signal, d })
@@ -79,7 +80,7 @@ describe('ImportService', () => {
   test('a link goes waiting → fetching → a queued track', async () => {
     const { code, host } = room()
     expect(service.start(code, host, LINK)).toBeNull()
-    expect(imports(code)).toMatchObject([{ status: expect.stringMatching(/waiting|fetching/), addedBy: host, videoId: 'dQw4w9WgXcQ' }])
+    expect(imports(code)).toMatchObject([{ status: expect.stringMatching(/waiting|fetching/), addedBy: host, source: 'youtube', mediaId: 'dQw4w9WgXcQ' }])
     await until(() => fetcher.probes.length === 1)
     expect(imports(code)[0]).toMatchObject({ status: 'fetching', title: null })
     fetcher.probes[0]!.d.resolve({ title: 'Test Song', durationSec: 61 })
@@ -94,9 +95,23 @@ describe('ImportService', () => {
     expect(await storage.stat(`rooms/${code}/${track!.id}`)).toEqual({ sizeBytes: 500 })
   })
 
+  test('a SoundCloud short link is resolved before fetching', async () => {
+    const resolved: MediaLink = { source: 'soundcloud', id: 'odesza/a-moment-apart', url: 'https://soundcloud.com/odesza/a-moment-apart', short: false }
+    const seen: string[] = []
+    const s = new ImportService(manager, storage, fetcher, {
+      tmpRoot, log: () => {}, resolveLink: async (link) => { seen.push(link.url); return resolved },
+    })
+    const { code, host } = room()
+    expect(s.start(code, host, 'https://on.soundcloud.com/AbC12')).toBeNull()
+    expect(imports(code)[0]).toMatchObject({ source: 'soundcloud', mediaId: 'AbC12' })
+    await until(() => fetcher.probes.length === 1)
+    expect(seen).toEqual(['https://on.soundcloud.com/AbC12'])
+    expect(fetcher.probes[0]!.link).toEqual(resolved)
+  })
+
   test('a bad link is refused without adding anything', () => {
     const { code, host } = room()
-    expect(service.start(code, host, 'hello')).toBe("That doesn't look like a YouTube link.")
+    expect(service.start(code, host, 'hello')).toBe("That doesn't look like a YouTube or SoundCloud link.")
     expect(imports(code)).toEqual([])
   })
 
