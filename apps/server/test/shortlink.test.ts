@@ -40,6 +40,27 @@ describe('resolveShortLink', () => {
     expect((err as ImportError).kind).toBe('failed')
   })
 
+  test('sends a browser-like user agent', async () => {
+    let init: RequestInit | undefined
+    const f = (async (_u: string, i: RequestInit) => { init = i; return new Response(null, { status: 302, headers: { location: 'https://soundcloud.com/a/b' } }) }) as unknown as typeof fetch
+    await resolveShortLink(SHORT, signal(), f)
+    expect(new Headers(init?.headers).get('user-agent')).toMatch(/Mozilla/)
+  })
+
+  test.each([
+    ['og:url', '<html><head><meta property="og:url" content="https://soundcloud.com/odesza/a-moment-apart"></head></html>'],
+    ['canonical', '<link rel="canonical" href="https://soundcloud.com/odesza/a-moment-apart?x=1">'],
+    ['meta refresh', '<meta http-equiv="refresh" content="0; url=https://soundcloud.com/odesza/a-moment-apart">'],
+  ])('reads the track link from a page that uses %s instead of a redirect', async (_name, html) => {
+    const link = await resolveShortLink(SHORT, signal(), (async () => new Response(html, { status: 200 })) as unknown as typeof fetch)
+    expect(link.url).toBe('https://soundcloud.com/odesza/a-moment-apart')
+  })
+
+  test('a page without a track link is unavailable', async () => {
+    const err = await resolveShortLink(SHORT, signal(), (async () => new Response('<html></html>', { status: 200 })) as unknown as typeof fetch).catch((e) => e)
+    expect((err as ImportError).kind).toBe('unavailable')
+  })
+
   test('a full link is returned as is', async () => {
     const full = parseMediaLink('https://soundcloud.com/a/b')!
     expect(await resolveShortLink(full, signal(), redirect('x'))).toBe(full)

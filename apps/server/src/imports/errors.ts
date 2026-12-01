@@ -7,8 +7,8 @@ const SOURCE_NAMES: Record<MediaSource, string> = { youtube: 'YouTube', soundclo
 
 const MESSAGES: Record<Exclude<ImportErrorKind, 'blocked'>, string> = {
   bad_link: "That doesn't look like a YouTube or SoundCloud link.",
-  unavailable: "That video isn't available.",
-  sign_in: "That video needs a sign-in, so it can't be added.",
+  unavailable: "That song isn't available.",
+  sign_in: "That song needs a sign-in, so it can't be added.",
   live: "Live streams can't be added.",
   too_long: "That's too long. Songs can be up to 20 minutes.",
   preview: "SoundCloud only shares a 30-second preview of that song, so it can't be added.",

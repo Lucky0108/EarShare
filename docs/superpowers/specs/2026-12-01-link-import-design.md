@@ -87,8 +87,8 @@ Each failure maps to one short message:
 | Cause | Message |
 | --- | --- |
 | Not a recognised link | That doesn't look like a YouTube link. |
-| Private, removed, or region-blocked video | That video isn't available. |
-| Age-restricted or members-only | That video needs a sign-in, so it can't be added. |
+| Private, removed, or region-blocked video | That song isn't available. |
+| Age-restricted or members-only | That song needs a sign-in, so it can't be added. |
 | Live stream or premiere | Live streams can't be added. |
 | Over 20 minutes or over 30 MB | That's too long. Songs can be up to 20 minutes. |
 | Bot check / sign-in demanded / HTTP 403 / 429 | YouTube is blocking the server right now. Try again later. |

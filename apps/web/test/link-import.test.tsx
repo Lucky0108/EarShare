@@ -87,10 +87,10 @@ describe('ImportRows', () => {
   })
 
   test('a failed row shows the reason and the adder can dismiss it', () => {
-    const r = mountRoom(roomState({ imports: [entry({ status: 'failed', error: "That video isn't available." })] }))
+    const r = mountRoom(roomState({ imports: [entry({ status: 'failed', error: "That song isn't available." })] }))
     teardown = r.cleanup
     render(r.wrap(<ImportRows />))
-    expect(screen.getByRole('alert').textContent).toBe("That video isn't available.")
+    expect(screen.getByRole('alert').textContent).toBe("That song isn't available.")
     fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
     expect(r.sent().at(-1)).toEqual({ type: 'importDismiss', id: 'i1' })
   })

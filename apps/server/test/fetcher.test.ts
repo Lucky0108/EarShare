@@ -37,6 +37,8 @@ test('importErrorMessage has the agreed copy', () => {
   expect(importErrorMessage('preview')).toBe("SoundCloud only shares a 30-second preview of that song, so it can't be added.")
   expect(importErrorMessage('playlist')).toBe("That's a playlist. Paste a link to a single song.")
   expect(importErrorMessage('bad_link')).toBe("That doesn't look like a YouTube or SoundCloud link.")
+  expect(importErrorMessage('unavailable')).toBe("That song isn't available.")
+  expect(importErrorMessage('sign_in')).toBe("That song needs a sign-in, so it can't be added.")
   expect(importErrorMessage('too_long')).toBe("That's too long. Songs can be up to 20 minutes.")
 })
 
@@ -103,7 +105,16 @@ describe('YtDlpFetcher', () => {
     expect(out.path.endsWith('.m4a')).toBe(true)
     expect(out).toMatchObject({ contentType: 'audio/mp4', sizeBytes: 2048 })
     const [argv] = await calls()
-    expect(argv).toEqual(expect.arrayContaining(['-f', 'bestaudio[ext=m4a]/bestaudio', '--max-filesize', '30M']))
+    expect(argv).toEqual(expect.arrayContaining(['-f', 'bestaudio[ext=m4a][format_id!*=preview]/bestaudio[format_id!*=preview]', '--max-filesize', '30M']))
+    // A bare program name would make yt-dlp switch ffmpeg off, so only a real path is passed on.
+    expect(argv!.join(' ')).toContain(`--ffmpeg-location ${ffmpegPath}`)
+  })
+
+  test('a bare ffmpeg name is not passed to yt-dlp', async () => {
+    const fake = new YtDlpFetcher({ ytdlpPath, ffmpegPath: 'ffmpeg' })
+    await fake.download(ID, dir, signal()).catch(() => {})
+    const [argv] = await calls()
+    expect(argv).not.toContain('--ffmpeg-location')
   })
 
   test('an aborted hanging process fails quickly', async () => {

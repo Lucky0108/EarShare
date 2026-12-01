@@ -128,8 +128,10 @@ export class YtDlpFetcher implements AudioFetcher {
 
   async download(link: MediaLink, destDir: string, signal: AbortSignal): Promise<FetchedAudio> {
     const log = await this.ytdlp([
-      '-f', 'bestaudio[ext=m4a]/bestaudio', '--max-filesize', '30M', '--no-part',
-      '--ffmpeg-location', this.opts.ffmpegPath,
+      // Never pick a 30-second preview, even when the full streams are protected and skipped.
+      '-f', 'bestaudio[ext=m4a][format_id!*=preview]/bestaudio[format_id!*=preview]', '--max-filesize', '30M', '--no-part',
+      // yt-dlp turns ffmpeg off when given a bare name it can't find on disk, so pass real paths only.
+      ...(/[/\\]/.test(this.opts.ffmpegPath) ? ['--ffmpeg-location', this.opts.ffmpegPath] : []),
       '-o', join(destDir, 'source.%(ext)s'), ...this.baseArgs(), link.url,
     ], signal)
     const source = (await readdir(destDir)).find((f) => f.startsWith('source.'))
