@@ -34,6 +34,7 @@ export function mountRoom(state: RoomState = roomState()) {
   })
   const ws = FakeWebSocket.instances.at(-1)!
   ws.open()
+  for (let i = 0; i < 5; i++) ws.receive({ type: 'pong', t0: 1000, t1: 1000, t2: 1000 })
   controller.joinRoom(state.code, 'd', 'Velvet Otter')
   ws.receive({ type: 'welcome', memberId: 'me', state, serverTime: 1000 })
   const sent = () => ws.sent.map((d) => JSON.parse(d)).filter((m) => m.type !== 'ping')

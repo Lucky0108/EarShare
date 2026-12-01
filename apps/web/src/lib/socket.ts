@@ -5,6 +5,8 @@ type Handler<T extends ServerMessage['type']> = (msg: Extract<ServerMessage, { t
 
 const MIN_DELAY_MS = 500
 const MAX_DELAY_MS = 8000
+const WATCHDOG_EVERY_MS = 5000
+const SILENCE_LIMIT_MS = 12_000
 
 /** A WebSocket that keeps reconnecting with backoff and re-introduces itself each time. */
 export class ReconnectingSocket {
@@ -16,10 +18,16 @@ export class ReconnectingSocket {
   private handlers = new Map<string, Set<(msg: ServerMessage) => void>>()
   private statusHandlers = new Set<(s: SocketStatus) => void>()
   private openHandlers = new Set<() => void>()
+  private lastHeard = 0
+  private readonly watchdog: ReturnType<typeof setInterval>
   status: SocketStatus = 'connecting'
 
   constructor(private readonly url: string, private readonly Impl: typeof WebSocket = WebSocket) {
     this.connect()
+    // The clock pings every few seconds, so a long silence means the connection died without telling us.
+    this.watchdog = setInterval(() => {
+      if (this.ws && this.isOpen && Date.now() - this.lastHeard > SILENCE_LIMIT_MS) this.drop(this.ws)
+    }, WATCHDOG_EVERY_MS)
   }
 
   setHello(msg: ClientMessage) {
@@ -30,6 +38,7 @@ export class ReconnectingSocket {
   get isOpen(): boolean {
     return this.ws?.readyState === 1
   }
+
 
   send(msg: ClientMessage): boolean {
     if (!this.ws || !this.isOpen) return false
@@ -56,6 +65,7 @@ export class ReconnectingSocket {
 
   close() {
     this.closed = true
+    clearInterval(this.watchdog)
     if (this.timer) clearTimeout(this.timer)
     this.ws?.close()
     this.setStatus('closed')
@@ -70,21 +80,32 @@ export class ReconnectingSocket {
     const ws = new this.Impl(this.url)
     this.ws = ws
     ws.onopen = () => {
+      this.lastHeard = Date.now()
       this.delay = MIN_DELAY_MS
       this.setStatus('open')
       if (this.hello) this.send(this.hello)
       for (const fn of this.openHandlers) fn()
     }
     ws.onmessage = (e: MessageEvent) => {
+      this.lastHeard = Date.now()
       const msg = parseServerMessage(String(e.data))
       if (!msg) return
       for (const fn of this.handlers.get(msg.type) ?? []) fn(msg)
     }
-    ws.onclose = () => {
-      if (this.ws !== ws || this.closed) return
-      this.setStatus('reconnecting')
-      this.timer = setTimeout(() => this.connect(), this.delay)
-      this.delay = Math.min(MAX_DELAY_MS, this.delay * 2)
+    ws.onclose = () => this.drop(ws)
+  }
+
+  private drop(ws: WebSocket) {
+    if (this.ws !== ws || this.closed) return
+    ws.onopen = ws.onmessage = ws.onclose = null
+    try {
+      ws.close()
+    } catch {
+      // Already closing.
     }
+    this.ws = null
+    this.setStatus('reconnecting')
+    this.timer = setTimeout(() => this.connect(), this.delay)
+    this.delay = Math.min(MAX_DELAY_MS, this.delay * 2)
   }
 }

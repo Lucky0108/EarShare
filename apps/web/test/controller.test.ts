@@ -19,7 +19,7 @@ function room(over: Partial<RoomState> = {}): RoomState {
   }
 }
 
-function setup(fetchImpl = okFetch) {
+function setup(fetchImpl = okFetch, opts: { synced?: boolean } = {}) {
   const ctx = new FakeAudioContext()
   const store = createRoomStore()
   const controller = new RoomController({
@@ -29,8 +29,10 @@ function setup(fetchImpl = okFetch) {
   })
   const ws = FakeWebSocket.instances.at(-1)!
   ws.open()
+  const sync = () => { for (let i = 0; i < 5; i++) ws.receive({ type: 'pong', t0: t, t1: t, t2: t }) }
+  if (opts.synced !== false) sync()
   const sent = () => ws.sent.map((d) => JSON.parse(d))
-  return { ctx, store, controller, ws, sent }
+  return { ctx, store, controller, ws, sent, sync }
 }
 
 beforeEach(() => { vi.useFakeTimers(); FakeWebSocket.instances = []; t = 100_000 })
@@ -40,7 +42,7 @@ describe('RoomController', () => {
   test('create sends create, then rejoins by code after the welcome', async () => {
     const { controller, ws, sent, store } = setup()
     controller.createRoom('dev-1', 'Amber Otter')
-    expect(sent().find((m) => m.type !== 'ping')).toMatchObject({ type: 'create', deviceId: 'dev-1' })
+    expect(sent().find((m) => m.type === 'create')).toMatchObject({ type: 'create', deviceId: 'dev-1' })
     ws.receive({ type: 'welcome', memberId: 'me', state: room(), serverTime: t })
     expect(store.getState().room?.code).toBe('ABC234')
     expect(store.getState().memberId).toBe('me')
@@ -131,6 +133,28 @@ describe('RoomController', () => {
     ctx.currentTime = 11.1
     await vi.advanceTimersByTimeAsync(1000)
     expect(ctx.sources.filter((s) => s.started).length).toBe(before + 1)
+    controller.dispose()
+  })
+
+  test('playback waits for the clock to be synced', async () => {
+    const { controller, ctx, ws, sync } = setup(okFetch, { synced: false })
+    controller.joinRoom('ABC234', 'd', 'Me')
+    ws.receive({ type: 'welcome', memberId: 'me', serverTime: t, state: room({ play: { status: 'playing', trackId: 't1', positionSec: 0, startAtServerTime: t + 1000 } }) })
+    await flush()
+    expect(ctx.sources.filter((s) => s.started)).toHaveLength(0)
+    sync()
+    await flush()
+    expect(ctx.sources.filter((s) => s.started)).toHaveLength(1)
+    controller.dispose()
+  })
+
+  test('removing the playing track (scheduled stop) silences the device', async () => {
+    const { controller, ctx, ws } = setup()
+    controller.joinRoom('ABC234', 'd', 'Me')
+    ws.receive({ type: 'welcome', memberId: 'me', serverTime: t, state: room({ play: { status: 'playing', trackId: 't1', positionSec: 0, startAtServerTime: t } }) })
+    await flush()
+    ws.receive({ type: 'scheduled', play: { status: 'stopped', trackId: null, positionSec: 0, startAtServerTime: null } })
+    expect(ctx.sources.filter((s) => s.started).at(-1)!.stoppedAt).not.toBeNull()
     controller.dispose()
   })
 

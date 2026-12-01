@@ -58,6 +58,19 @@ describe('ReconnectingSocket', () => {
     expect(s.send({ type: 'ping', t0: 1 })).toBe(true)
   })
 
+  test('a silent connection is dropped and reconnected', () => {
+    const s = new ReconnectingSocket('ws://x/ws', Impl)
+    FakeWebSocket.instances[0]!.open()
+    vi.advanceTimersByTime(5000)
+    FakeWebSocket.instances[0]!.receive({ type: 'pong', t0: 1, t1: 1, t2: 1 })
+    vi.advanceTimersByTime(10_000)
+    expect(s.status).toBe('open')
+    vi.advanceTimersByTime(5_000)
+    expect(s.status).toBe('reconnecting')
+    vi.advanceTimersByTime(500)
+    expect(FakeWebSocket.instances).toHaveLength(2)
+  })
+
   test('close stops reconnecting', () => {
     const s = new ReconnectingSocket('ws://x/ws', Impl)
     FakeWebSocket.instances[0]!.open()

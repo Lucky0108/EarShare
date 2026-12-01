@@ -69,7 +69,6 @@ export class AudioEngine {
   scheduleStart(trackId: string, positionSec: number, atAudioTime: number): boolean {
     const buffer = this.buffers.get(trackId)
     if (!buffer) return false
-    this.stop()
     const now = this.ctx.currentTime
     let when = atAudioTime
     let offset = positionSec
@@ -77,7 +76,12 @@ export class AudioEngine {
       offset += now - when
       when = now
     }
-    if (offset >= buffer.duration) return false
+    if (offset >= buffer.duration) {
+      this.stop()
+      return false
+    }
+    // The old source keeps playing until the new one takes over, so re-syncs and seeks leave no gap.
+    this.stop(when)
     const source = this.ctx.createBufferSource()
     source.buffer = buffer
     source.connect(this.gain)

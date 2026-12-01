@@ -3,6 +3,7 @@ import type { Server } from 'node:http'
 import { attachGateway } from '../src/ws/gateway'
 import { RoomManager } from '../src/rooms/manager'
 import type { Storage } from '../src/storage'
+import WebSocket from 'ws'
 import { TestClient, createServer, listen } from './helpers'
 
 const storage: Storage = {
@@ -38,7 +39,7 @@ async function roomWithTwo() {
 beforeEach(async () => {
   manager = new RoomManager(storage)
   server = createServer()
-  attachGateway(server, manager, { readyTimeoutMs: 300 })
+  attachGateway(server, manager, { readyTimeoutMs: 300, heartbeatMs: 200 })
   url = await listen(server)
 })
 
@@ -198,5 +199,86 @@ describe('gateway', () => {
     const { a, b, guestId } = await roomWithTwo()
     b.close()
     await a.next('state', (m) => m.state.members.some((x) => x.id === guestId && !x.connected))
+  })
+})
+
+async function playing(a: TestClient, b: TestClient, trackId = 't1', positionSec?: number) {
+  a.send({ type: 'command', cmd: { kind: 'play', trackId, ...(positionSec !== undefined ? { positionSec } : {}) } })
+  a.send({ type: 'ready', trackId, status: 'ready' })
+  b.send({ type: 'ready', trackId, status: 'ready' })
+  return a.next('scheduled', (m) => m.play.status === 'playing' && m.play.trackId === trackId)
+}
+
+describe('review fixes', () => {
+  test('a second play while already resuming keeps the position', async () => {
+    const { a, b } = await roomWithTwo()
+    await playing(a, b, 't1', 90)
+    a.send({ type: 'command', cmd: { kind: 'pause' } })
+    const paused = await b.next('scheduled', (m) => m.play.status === 'paused')
+    const afterPause = b.messages.length
+    a.send({ type: 'command', cmd: { kind: 'play' } })
+    b.send({ type: 'command', cmd: { kind: 'play' } })
+    const resumed = await b.next('scheduled', (m) => m.play.status === 'playing')
+    expect(resumed.play.positionSec).toBe(paused.play.positionSec)
+    await new Promise((r) => setTimeout(r, 150))
+    const later = b.messages.slice(afterPause).filter((m) => m.type === 'scheduled' && m.play.status === 'playing')
+    expect(later.length).toBeGreaterThan(0)
+    expect(later.every((m) => m.type === 'scheduled' && m.play.positionSec === paused.play.positionSec)).toBe(true)
+  })
+
+  test('removing the playing track schedules a stop for everyone', async () => {
+    const { a, b } = await roomWithTwo()
+    await playing(a, b)
+    a.send({ type: 'queue', op: 'remove', trackId: 't1' })
+    const s = await b.next('scheduled', (m) => m.play.status === 'stopped')
+    expect(s.play.trackId).toBeNull()
+  })
+
+  test('when a track ends the next one starts, and the last one stops', async () => {
+    const { a, b, code, hostId } = await roomWithTwo()
+    manager.apply(code, { type: 'queueRemove', trackId: 't1' })
+    manager.apply(code, { type: 'queueRemove', trackId: 't2' })
+    manager.apply(code, { type: 'trackAdded', track: { id: 's1', title: 'Short', url: 'u', addedBy: hostId, sizeBytes: 1, durationSec: 0.2 } })
+    manager.apply(code, { type: 'trackAdded', track: { id: 's2', title: 'Short 2', url: 'u', addedBy: hostId, sizeBytes: 1, durationSec: 0.2 } })
+    a.send({ type: 'ready', trackId: 's2', status: 'ready' })
+    b.send({ type: 'ready', trackId: 's2', status: 'ready' })
+    await playing(a, b, 's1')
+    await b.next('scheduled', (m) => m.play.status === 'playing' && m.play.trackId === 's2', 3000)
+    const stop = await b.next('scheduled', (m) => m.play.status === 'stopped', 3000)
+    expect(stop.play.positionSec).toBe(0)
+  })
+
+  test('broadcast state never reveals device ids', async () => {
+    const { a } = await roomWithTwo()
+    a.send({ type: 'chat', text: 'x' })
+    const s = await a.next('state')
+    expect(s.state.members.every((m) => m.deviceId === '')).toBe(true)
+  })
+
+  test('an unresponsive socket is terminated and the member marked disconnected', async () => {
+    const { a, code } = await roomWithTwo()
+    const silent = new WebSocket(url, { autoPong: false })
+    await new Promise((r) => silent.once('open', r))
+    silent.send(JSON.stringify({ type: 'join', roomCode: code, deviceId: 'dev-silent', name: 'Quiet' }))
+    const joined = await a.next('state', (m) => m.state.members.some((x) => x.name === 'Quiet' && x.connected))
+    const id = joined.state.members.find((x) => x.name === 'Quiet')!.id
+    await a.next('state', (m) => m.state.members.some((x) => x.id === id && !x.connected), 2000)
+    silent.terminate()
+  })
+
+  test('an oversized message closes the socket', async () => {
+    const a = await client()
+    const closed = new Promise<number>((r) => a.ws.once('close', (code) => r(code)))
+    a.sendRaw('x'.repeat(64 * 1024))
+    expect(await closed).toBe(1009)
+  })
+
+  test('chat is rate limited per socket', async () => {
+    const { a, b } = await roomWithTwo()
+    for (let i = 0; i < 30; i++) a.send({ type: 'chat', text: `m${i}` })
+    await new Promise((r) => setTimeout(r, 300))
+    const got = b.messages.filter((m) => m.type === 'chat').length
+    expect(got).toBeGreaterThan(0)
+    expect(got).toBeLessThanOrEqual(10)
   })
 })

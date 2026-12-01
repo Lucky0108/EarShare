@@ -7,7 +7,11 @@ const STEADY_INTERVAL_MS = 3000
 const REPORT_INTERVAL_MS = 10_000
 
 export interface ClockHandle {
-  estimator: ClockEstimator
+  /** The estimate in use. After a reconnect it stays the old one until the new one is ready. */
+  readonly estimator: ClockEstimator
+  readonly ready: boolean
+  /** Runs fn once the clock is usable (immediately if it already is). */
+  onReady(fn: () => void): void
   /** Client epoch ms. */
   clientNow(): number
   /** Best estimate of the server's clock right now, in ms. */
@@ -22,6 +26,13 @@ const defaultNow = () => performance.timeOrigin + performance.now()
 export function startClock(socket: ReconnectingSocket, opts: { now?: () => number } = {}): ClockHandle {
   const now = opts.now ?? defaultNow
   let estimator = new ClockEstimator()
+  let fresh: ClockEstimator | null = null
+  let waiting: Array<() => void> = []
+  const flushReady = () => {
+    const fns = waiting
+    waiting = []
+    fns.forEach((fn) => fn())
+  }
   let burstTimer: ReturnType<typeof setInterval> | null = null
   let steadyTimer: ReturnType<typeof setInterval> | null = null
 
@@ -32,9 +43,22 @@ export function startClock(socket: ReconnectingSocket, opts: { now?: () => numbe
   }
 
   const offPong = socket.on('pong', (m) => {
+    const sample = clockSample(m.t0, m.t1, m.t2, now())
+    if (fresh) {
+      fresh.add(sample)
+      if (fresh.ready) {
+        estimator = fresh
+        fresh = null
+        report()
+      }
+      return
+    }
     const wasReady = estimator.ready
-    estimator.add(clockSample(m.t0, m.t1, m.t2, now()))
-    if (!wasReady && estimator.ready) report()
+    estimator.add(sample)
+    if (!wasReady && estimator.ready) {
+      report()
+      flushReady()
+    }
   })
 
   function burst() {
@@ -55,15 +79,24 @@ export function startClock(socket: ReconnectingSocket, opts: { now?: () => numbe
   const reportTimer = setInterval(report, REPORT_INTERVAL_MS)
 
   const offOpen = socket.onOpen(() => {
-    estimator = new ClockEstimator()
-    handle.estimator = estimator
+    // Network paths change on reconnect: measure again, but keep using the old estimate meanwhile.
+    if (estimator.ready) fresh = new ClockEstimator()
     burst()
   })
 
   burst()
 
   const handle: ClockHandle = {
-    estimator,
+    get estimator() {
+      return estimator
+    },
+    get ready() {
+      return estimator.ready
+    },
+    onReady(fn) {
+      if (estimator.ready) fn()
+      else waiting.push(fn)
+    },
     clientNow: now,
     serverNow: () => now() + estimator.offset(),
     burst,

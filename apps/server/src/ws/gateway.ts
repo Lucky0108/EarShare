@@ -8,15 +8,28 @@ import {
 import type { RoomManager } from '../rooms/manager'
 
 export const READY_TIMEOUT_MS = 8000
+export const HEARTBEAT_MS = 10_000
+export const MAX_MESSAGE_BYTES = 16 * 1024
+const CHAT_BURST = 8
+const CHAT_REFILL_PER_SEC = 2
 
 interface Options {
   now?: () => number
   readyTimeoutMs?: number
+  heartbeatMs?: number
 }
+
+const STOPPED_PLAY: PlayState = { status: 'stopped', trackId: null, positionSec: 0, startAtServerTime: null }
+
+/** Device ids are rejoin credentials, so they never leave the server. */
+const publicState = (state: RoomState): RoomState => ({ ...state, members: state.members.map((m) => ({ ...m, deviceId: '' })) })
 
 interface Session {
   code?: string
   memberId?: string
+  alive: boolean
+  tokens: number
+  refilledAt: number
 }
 
 interface PendingPlay {
@@ -29,7 +42,22 @@ interface PendingPlay {
 export function attachGateway(server: Server, manager: RoomManager, opts: Options = {}): WebSocketServer {
   const now = opts.now ?? Date.now
   const readyTimeoutMs = opts.readyTimeoutMs ?? READY_TIMEOUT_MS
-  const wss = new WebSocketServer({ server, path: '/ws' })
+  const heartbeatMs = opts.heartbeatMs ?? HEARTBEAT_MS
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MESSAGE_BYTES })
+  const sessions = new Map<WebSocket, Session>()
+  const endTimers = new Map<string, NodeJS.Timeout>() // code -> auto-advance timer
+
+  const heartbeat = setInterval(() => {
+    for (const [ws, session] of sessions) {
+      if (!session.alive) {
+        ws.terminate()
+        continue
+      }
+      session.alive = false
+      ws.ping()
+    }
+  }, heartbeatMs)
+  wss.on('close', () => clearInterval(heartbeat))
 
   const roomSockets = new Map<string, Map<string, WebSocket>>() // code -> memberId -> socket
   const readiness = new Map<string, Map<string, Map<string, 'ready' | 'failed'>>>() // code -> trackId -> memberId -> status
@@ -45,11 +73,12 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
   const fail = (ws: WebSocket, code: ErrorCode, message: string) => send(ws, { type: 'error', code, message })
 
   manager.onChange((code, state) => {
-    broadcast(code, { type: 'state', state })
+    broadcast(code, { type: 'state', state: publicState(state) })
     if (!state.members.length) {
       roomSockets.delete(code)
       readiness.delete(code)
       clearPending(code)
+      clearEndTimer(code)
     }
   })
 
@@ -63,9 +92,33 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
     return computeLead(state.members.filter((m) => m.connected && m.rtt !== undefined).map((m) => m.rtt!))
   }
 
+  function clearEndTimer(code: string) {
+    clearTimeout(endTimers.get(code))
+    endTimers.delete(code)
+  }
+
   function setPlay(code: string, play: PlayState) {
-    manager.apply(code, { type: 'playback', play })
+    clearEndTimer(code)
+    const state = manager.apply(code, { type: 'playback', play })
     broadcast(code, { type: 'scheduled', play })
+    scheduleEnd(code, state)
+  }
+
+  /** When the current track will finish, move on to the next one (or stop after the last). */
+  function scheduleEnd(code: string, state: RoomState) {
+    const { play } = state
+    const track = state.queue.find((t) => t.id === play.trackId)
+    if (play.status !== 'playing' || play.startAtServerTime === null || !track?.durationSec) return
+    const endsAt = play.startAtServerTime + Math.max(0, track.durationSec - play.positionSec) * 1000
+    endTimers.set(code, setTimeout(() => {
+      endTimers.delete(code)
+      const current = manager.get(code)
+      if (!current || current.play !== play) return
+      const index = current.queue.findIndex((t) => t.id === play.trackId)
+      const next = current.queue[index + 1]
+      if (next) requestPlay(code, next.id, 0)
+      else setPlay(code, STOPPED_PLAY)
+    }, Math.max(0, endsAt - now())))
   }
 
   function allReported(code: string, trackId: string): boolean {
@@ -103,7 +156,10 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
       case 'play': {
         const trackId = cmd.trackId ?? play.trackId ?? queue[0]?.id
         if (!trackId || !queue.some((t) => t.id === trackId)) return
-        const resume = trackId === play.trackId && play.status === 'paused'
+        const same = trackId === play.trackId
+        // Already playing this track: a second "play" (two people tapping at once) changes nothing.
+        if (same && cmd.positionSec === undefined && (play.status === 'playing' || play.status === 'loading')) return
+        const resume = same && play.status === 'paused'
         return requestPlay(code, trackId, cmd.positionSec ?? (resume ? play.positionSec : 0))
       }
       case 'pause': {
@@ -161,12 +217,13 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
         : manager.connect(msg.roomCode.toUpperCase(), msg.deviceId, msg.name)
       if (!result) return fail(ws, 'ROOM_NOT_FOUND', 'That room does not exist or has ended')
       joinSocket(ws, session, result.state.code, result.member.id)
-      return send(ws, { type: 'welcome', memberId: result.member.id, state: manager.get(result.state.code)!, serverTime: now() })
+      return send(ws, { type: 'welcome', memberId: result.member.id, state: publicState(manager.get(result.state.code)!), serverTime: now() })
     }
 
     const { code, memberId } = session
     const state = code ? manager.get(code) : undefined
     if (!code || !memberId || !state) return fail(ws, 'FORBIDDEN', 'Join a room first')
+    if ((msg.type === 'chat' || msg.type === 'react') && !takeToken(session)) return
     const cap = CAPABILITY[msg.type]
     if (cap && !canPerform(state, memberId, cap)) return fail(ws, 'FORBIDDEN', 'Only the host can do that right now')
 
@@ -184,8 +241,10 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
       }
       case 'queue':
         if (msg.op === 'remove') {
+          const wasPlaying = state.play.trackId === msg.trackId
           if (pending.get(code)?.trackId === msg.trackId) clearPending(code)
           manager.apply(code, { type: 'queueRemove', trackId: msg.trackId })
+          if (wasPlaying) setPlay(code, STOPPED_PLAY)
         } else {
           manager.apply(code, { type: 'queueMove', trackId: msg.trackId, toIndex: msg.toIndex ?? 0 })
         }
@@ -210,8 +269,19 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
     }
   }
 
+  function takeToken(session: Session): boolean {
+    const t = now()
+    session.tokens = Math.min(CHAT_BURST, session.tokens + ((t - session.refilledAt) / 1000) * CHAT_REFILL_PER_SEC)
+    session.refilledAt = t
+    if (session.tokens < 1) return false
+    session.tokens -= 1
+    return true
+  }
+
   wss.on('connection', (ws) => {
-    const session: Session = {}
+    const session: Session = { alive: true, tokens: CHAT_BURST, refilledAt: now() }
+    sessions.set(ws, session)
+    ws.on('pong', () => (session.alive = true))
     ws.on('message', (data) => {
       const receivedAt = now()
       const msg = parseClientMessage(data.toString())
@@ -224,6 +294,7 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
       }
     })
     ws.on('close', () => {
+      sessions.delete(ws)
       const { code, memberId } = session
       if (!code || !memberId) return
       const sockets = roomSockets.get(code)

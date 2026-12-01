@@ -63,6 +63,15 @@ describe('AudioEngine', () => {
     expect(ctx.sources.filter((s) => s.started && s.stoppedAt === null)).toHaveLength(1)
   })
 
+  test('rescheduling hands over at the new start time with no gap', async () => {
+    const { ctx, engine } = engineWith()
+    await engine.load('t1', 'u')
+    engine.scheduleStart('t1', 0, 10)
+    engine.scheduleStart('t1', 5, 10.3)
+    expect(ctx.sources[0]!.stoppedAt).toBeCloseTo(10.3, 6)
+    expect(ctx.sources[1]!.started).toEqual([10.3, 5])
+  })
+
   test('scheduleStart without a loaded buffer returns false', () => {
     const { engine } = engineWith()
     expect(engine.scheduleStart('nope', 0, 11)).toBe(false)

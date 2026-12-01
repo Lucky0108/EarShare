@@ -59,3 +59,37 @@ describe('first sync report', () => {
     clock.stop()
   })
 })
+
+describe('reconnects', () => {
+  test('keep the previous offset until the new estimate is ready', () => {
+    const socket = new ReconnectingSocket('ws://x/ws', FakeWebSocket as unknown as typeof WebSocket)
+    FakeWebSocket.instances[0]!.open()
+    const clock = startClock(socket, { now: () => 0 })
+    for (let i = 0; i < 6; i++) FakeWebSocket.instances[0]!.receive({ type: 'pong', t0: 0, t1: 300, t2: 300 })
+    expect(clock.estimator.offset()).toBe(300)
+    FakeWebSocket.instances[0]!.drop()
+    vi.advanceTimersByTime(500)
+    const ws2 = FakeWebSocket.instances[1]!
+    ws2.open()
+    ws2.receive({ type: 'pong', t0: 0, t1: 900, t2: 900 })
+    expect(clock.ready).toBe(true)
+    expect(clock.estimator.offset()).toBe(300)
+    for (let i = 0; i < 5; i++) ws2.receive({ type: 'pong', t0: 0, t1: 900, t2: 900 })
+    expect(clock.estimator.offset()).toBe(900)
+    clock.stop()
+  })
+
+  test('onReady fires once the first estimate is usable', () => {
+    const socket = new ReconnectingSocket('ws://x/ws', FakeWebSocket as unknown as typeof WebSocket)
+    FakeWebSocket.instances[0]!.open()
+    const clock = startClock(socket, { now: () => 0 })
+    let fired = 0
+    clock.onReady(() => fired++)
+    expect(clock.ready).toBe(false)
+    for (let i = 0; i < 5; i++) FakeWebSocket.instances[0]!.receive({ type: 'pong', t0: 0, t1: 1, t2: 1 })
+    expect(fired).toBe(1)
+    clock.onReady(() => fired++)
+    expect(fired).toBe(2)
+    clock.stop()
+  })
+})

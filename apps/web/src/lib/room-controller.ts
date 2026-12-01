@@ -191,7 +191,9 @@ export class RoomController {
       case 'paused':
         return this.engine.stop(play.startAtServerTime === null ? undefined : this.toAudioTime(play.startAtServerTime))
       case 'playing':
-        return void this.startPlaying(play)
+        return this.clock.onReady(() => {
+          if (this.play === play) void this.startPlaying(play)
+        })
     }
   }
 
@@ -204,6 +206,7 @@ export class RoomController {
 
   private checkDrift() {
     const play = this.play
+    if (!this.clock.ready) return
     if (!play || play.status !== 'playing' || play.startAtServerTime === null || !play.trackId) return
     if (this.engine.currentTrack !== play.trackId) return
     const actual = this.engine.currentPosition()
