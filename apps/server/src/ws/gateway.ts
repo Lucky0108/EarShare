@@ -282,6 +282,8 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
     const session: Session = { alive: true, tokens: CHAT_BURST, refilledAt: now() }
     sessions.set(ws, session)
     ws.on('pong', () => (session.alive = true))
+    // Protocol errors (e.g. an oversized frame) must not crash the process; ws closes the socket itself.
+    ws.on('error', (err) => console.warn('WebSocket error:', (err as Error).message))
     ws.on('message', (data) => {
       const receivedAt = now()
       const msg = parseClientMessage(data.toString())
