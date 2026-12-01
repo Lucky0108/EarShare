@@ -30,7 +30,7 @@ interface IssuedUpload {
 
 const reject = (reply: FastifyReply, status: number, code: string, message: string) => reply.code(status).send({ code, message })
 
-export function buildApp(manager: RoomManager, storage: Storage, cfg: Config): FastifyInstance {
+export function buildApp(manager: RoomManager, storage: Storage, cfg: Config, extra: { importsEnabled?: boolean } = {}): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit: MAX_UPLOAD_BYTES + 1024 })
   const issued = new Map<string, IssuedUpload>()
 
@@ -46,7 +46,7 @@ export function buildApp(manager: RoomManager, storage: Storage, cfg: Config): F
     if (req.method === 'OPTIONS') return reply.code(204).send()
   })
 
-  app.get('/health', async () => ({ ok: true }))
+  app.get('/health', async () => ({ ok: true, imports: !!extra.importsEnabled }))
 
   /** Resolves the room and the member behind a device, or replies with the right error. */
   function memberFor(reply: FastifyReply, code: string, deviceId: string) {

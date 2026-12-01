@@ -34,7 +34,13 @@ const requestUpload = (body: Record<string, unknown>, room = code) =>
 describe('routes', () => {
   test('health is ok', async () => {
     const res = await app.inject({ method: 'GET', url: '/health' })
-    expect(res.json()).toEqual({ ok: true })
+    expect(res.json()).toEqual({ ok: true, imports: false })
+  })
+
+  test('health reports when link imports are on', async () => {
+    const on = buildApp(manager, new LocalStorage(root, 'http://localhost:8080'), loadConfig({}), { importsEnabled: true })
+    expect((await on.inject({ method: 'GET', url: '/health' })).json()).toEqual({ ok: true, imports: true })
+    await on.close()
   })
 
   test('CORS headers allow the web origin', async () => {

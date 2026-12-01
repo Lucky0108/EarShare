@@ -87,6 +87,14 @@ describe('S3Storage', () => {
 })
 
 describe('loadConfig', () => {
+  test('link imports are on by default with standard program names', () => {
+    expect(loadConfig({}).imports).toEqual({ enabled: true, ytdlpPath: 'yt-dlp', ffmpegPath: 'ffmpeg', cookiesB64: undefined, proxy: undefined })
+  })
+  test('link imports can be turned off and configured', () => {
+    expect(loadConfig({ LINK_IMPORTS: 'off' }).imports.enabled).toBe(false)
+    expect(loadConfig({ YTDLP_PATH: '/x/yt', FFMPEG_PATH: '/x/ff', YTDLP_COOKIES: 'Yw==', YTDLP_PROXY: 'http://p' }).imports)
+      .toEqual({ enabled: true, ytdlpPath: '/x/yt', ffmpegPath: '/x/ff', cookiesB64: 'Yw==', proxy: 'http://p' })
+  })
   test('defaults to local storage on port 8080', () => {
     expect(loadConfig({})).toMatchObject({ port: 8080, storage: { kind: 'local' } })
   })

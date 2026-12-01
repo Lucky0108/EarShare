@@ -13,7 +13,16 @@ export const MAX_MESSAGE_BYTES = 16 * 1024
 const CHAT_BURST = 8
 const CHAT_REFILL_PER_SEC = 2
 
+/** The part of the import service the gateway talks to. */
+export interface LinkImports {
+  start(code: string, memberId: string, url: string): string | null
+  dismiss(code: string, memberId: string, id: string): void
+}
+
+export const IMPORTS_OFF_MESSAGE = 'Adding songs from links is turned off on this server.'
+
 interface Options {
+  imports?: LinkImports
   now?: () => number
   readyTimeoutMs?: number
   heartbeatMs?: number
@@ -194,7 +203,7 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
 
   const CAPABILITY: Partial<Record<ClientMessage['type'], Capability>> = {
     command: 'playback', queue: 'queue', setMode: 'admin', transferHost: 'admin', spatial: 'spatial', chat: 'chat', react: 'chat',
-    rename: 'chat', ready: 'chat', syncReport: 'chat',
+    rename: 'chat', ready: 'chat', syncReport: 'chat', import: 'upload', importDismiss: 'chat',
   }
 
   function joinSocket(ws: WebSocket, session: Session, code: string, memberId: string) {
@@ -223,7 +232,7 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
     const { code, memberId } = session
     const state = code ? manager.get(code) : undefined
     if (!code || !memberId || !state) return fail(ws, 'FORBIDDEN', 'Join a room first')
-    if ((msg.type === 'chat' || msg.type === 'react') && !takeToken(session)) return
+    if ((msg.type === 'chat' || msg.type === 'react' || msg.type === 'import') && !takeToken(session)) return
     const cap = CAPABILITY[msg.type]
     if (cap && !canPerform(state, memberId, cap)) return fail(ws, 'FORBIDDEN', 'Only the host can do that right now')
 
@@ -266,6 +275,13 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
       }
       case 'react':
         return broadcast(code, { type: 'reaction', memberId, emoji: msg.emoji })
+      case 'import': {
+        const refusal = opts.imports ? opts.imports.start(code, memberId, msg.url) : IMPORTS_OFF_MESSAGE
+        if (refusal) fail(ws, 'IMPORT_REJECTED', refusal)
+        return
+      }
+      case 'importDismiss':
+        return opts.imports?.dismiss(code, memberId, msg.id)
     }
   }
 
