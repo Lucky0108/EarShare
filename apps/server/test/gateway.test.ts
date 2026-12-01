@@ -11,6 +11,7 @@ const storage: Storage = {
   stat: async () => null,
   publicUrl: async (k) => k,
   deletePrefix: async () => {},
+  putFile: async () => ({ sizeBytes: 0 }),
 }
 
 let server: Server

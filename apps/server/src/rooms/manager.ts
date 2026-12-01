@@ -18,6 +18,7 @@ export class RoomManager {
   private graceTimers = new Map<string, NodeJS.Timeout>()
   private expiryTimers = new Map<string, NodeJS.Timeout>()
   private listeners = new Set<Listener>()
+  private expireListeners = new Set<(code: string) => void>()
   private readonly now: () => number
   private readonly codeFactory: () => string
 
@@ -93,6 +94,12 @@ export class RoomManager {
     return () => this.listeners.delete(listener)
   }
 
+  /** Called after an empty room has expired and been deleted. */
+  onExpire(listener: (code: string) => void): () => void {
+    this.expireListeners.add(listener)
+    return () => this.expireListeners.delete(listener)
+  }
+
   dispose(): void {
     for (const t of [...this.graceTimers.values(), ...this.expiryTimers.values()]) clearTimeout(t)
     this.graceTimers.clear()
@@ -106,6 +113,7 @@ export class RoomManager {
       setTimeout(() => {
         this.expiryTimers.delete(code)
         this.rooms.delete(code)
+        for (const l of this.expireListeners) l(code)
         this.storage.deletePrefix(roomPrefix(code)).catch((err) => console.error(`Failed to clean up room ${code}`, err))
       }, EMPTY_ROOM_TTL_MS),
     )

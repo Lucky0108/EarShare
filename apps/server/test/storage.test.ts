@@ -42,12 +42,33 @@ describe('LocalStorage', () => {
     expect(await storage.publicUrl('rooms/ABC234/t1')).toBe('http://localhost:8080/files/rooms/ABC234/t1')
   })
 
+  test('putFile copies a local file into storage', async () => {
+    const src = join(root, 'incoming.m4a')
+    await writeFile(src, Buffer.alloc(321))
+    expect(await storage.putFile('rooms/ABC234/t9', src, 'audio/mp4')).toEqual({ sizeBytes: 321 })
+    expect(await storage.stat('rooms/ABC234/t9')).toEqual({ sizeBytes: 321 })
+  })
+
   test('rejects keys that escape the root', async () => {
     await expect(storage.stat('../etc/passwd')).rejects.toThrow()
   })
 })
 
 describe('S3Storage', () => {
+  test('putFile sends one PutObject with the size and type', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'musync-'))
+    const src = join(dir, 'a.m4a')
+    await writeFile(src, Buffer.alloc(77))
+    const store = new S3Storage({ endpoint: 'https://e', bucket: 'musync', accessKeyId: 'k', secretAccessKey: 's' })
+    const sent: Array<{ input: Record<string, unknown>; constructor: { name: string } }> = []
+    ;(store as unknown as { client: { send: (c: never) => Promise<unknown> } }).client.send = async (c) => { sent.push(c); return {} }
+    expect(await store.putFile('rooms/ABC234/t1', src, 'audio/mp4')).toEqual({ sizeBytes: 77 })
+    expect(sent).toHaveLength(1)
+    expect(sent[0]!.constructor.name).toBe('PutObjectCommand')
+    expect(sent[0]!.input).toMatchObject({ Bucket: 'musync', Key: 'rooms/ABC234/t1', ContentType: 'audio/mp4', ContentLength: 77 })
+    await rm(dir, { recursive: true, force: true })
+  })
+
   const s3 = new S3Storage({ endpoint: 'https://acct.r2.cloudflarestorage.com', bucket: 'musync', accessKeyId: 'k', secretAccessKey: 's' })
   test('createUpload returns a presigned PUT url for the key', async () => {
     const up = await s3.createUpload('rooms/ABC234/t1', 'audio/mpeg', 10)
