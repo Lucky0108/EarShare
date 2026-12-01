@@ -15,6 +15,7 @@ function room(over: Partial<RoomState> = {}): RoomState {
     play: { status: 'stopped', trackId: null, positionSec: 0, startAtServerTime: null },
     spatial: { enabled: false, listener: { x: 0.5, y: 0.5 }, positions: { me: { x: 0.5, y: 0.15 } } },
     chat: [],
+    imports: [],
     ...over,
   }
 }

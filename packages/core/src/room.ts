@@ -1,4 +1,4 @@
-import type { ChatMessage, Member, PlayState, Point, Quality, RoomMode, RoomState, Track } from './protocol'
+import type { ChatMessage, ImportEntry, Member, PlayState, Point, Quality, RoomMode, RoomState, Track } from './protocol'
 import { circlePositions } from './spatial'
 
 export const CHAT_LIMIT = 100
@@ -19,6 +19,9 @@ export type RoomAction =
   | { type: 'chat'; message: ChatMessage }
   | { type: 'rename'; memberId: string; name: string }
   | { type: 'sync'; memberId: string; quality: Quality; rtt: number }
+  | { type: 'importAdded'; entry: ImportEntry }
+  | { type: 'importUpdated'; id: string; patch: Partial<Pick<ImportEntry, 'status' | 'title' | 'error'>> }
+  | { type: 'importRemoved'; id: string }
 
 export type Capability = 'playback' | 'upload' | 'queue' | 'spatial' | 'chat' | 'admin'
 
@@ -37,6 +40,7 @@ export function createRoom(code: string, host: Member): RoomState {
     play: STOPPED,
     spatial: { enabled: false, listener: { x: 0.5, y: 0.5 }, positions: layout([host]) },
     chat: [],
+    imports: [],
   }
 }
 
@@ -67,6 +71,12 @@ export function reduce(state: RoomState, action: RoomAction): RoomState {
       return updateMember(state, action.memberId, { name: action.name })
     case 'sync':
       return updateMember(state, action.memberId, { quality: action.quality, rtt: action.rtt })
+    case 'importAdded':
+      return { ...state, imports: [...state.imports, action.entry] }
+    case 'importUpdated':
+      return { ...state, imports: state.imports.map((i) => (i.id === action.id ? { ...i, ...action.patch } : i)) }
+    case 'importRemoved':
+      return { ...state, imports: state.imports.filter((i) => i.id !== action.id) }
     case 'trackAdded':
       return { ...state, queue: [...state.queue, action.track] }
     case 'queueRemove': {
