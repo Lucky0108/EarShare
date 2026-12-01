@@ -19,6 +19,7 @@ export interface LinkImports {
   dismiss(code: string, memberId: string, id: string): void
 }
 
+export const SLOW_DOWN_MESSAGE = 'Slow down a little, then paste the link again.'
 export const IMPORTS_OFF_MESSAGE = 'Adding songs from links is turned off on this server.'
 
 interface Options {
@@ -232,7 +233,10 @@ export function attachGateway(server: Server, manager: RoomManager, opts: Option
     const { code, memberId } = session
     const state = code ? manager.get(code) : undefined
     if (!code || !memberId || !state) return fail(ws, 'FORBIDDEN', 'Join a room first')
-    if ((msg.type === 'chat' || msg.type === 'react' || msg.type === 'import') && !takeToken(session)) return
+    if ((msg.type === 'chat' || msg.type === 'react' || msg.type === 'import') && !takeToken(session)) {
+      if (msg.type === 'import') fail(ws, 'IMPORT_REJECTED', SLOW_DOWN_MESSAGE)
+      return
+    }
     const cap = CAPABILITY[msg.type]
     if (cap && !canPerform(state, memberId, cap)) return fail(ws, 'FORBIDDEN', 'Only the host can do that right now')
 

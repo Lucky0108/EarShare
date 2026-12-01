@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Test double for the yt-dlp command line. Behaviour is picked with FAKE_YTDLP_MODE.
+import { spawn } from 'node:child_process'
 import { appendFileSync, copyFileSync, writeFileSync } from 'node:fs'
 
 const args = process.argv.slice(2)
@@ -10,6 +11,13 @@ const mode = process.env.FAKE_YTDLP_MODE ?? 'ok'
 const fail = (msg) => { process.stderr.write(msg + '\n'); process.exit(1) }
 
 if (mode === 'hang') setInterval(() => {}, 1000)
+else if (mode === 'hang-child') {
+  // Like a one-file bundle: a second process inherits our output pipes and outlives us.
+  const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  if (process.env.FAKE_YTDLP_PIDFILE) writeFileSync(process.env.FAKE_YTDLP_PIDFILE, String(child.pid))
+  setInterval(() => {}, 1000)
+}
+else if (mode === 'max-filesize') console.log('[download] File is larger than max-filesize (40000000 bytes > 31457280 bytes). Aborting.')
 else if (mode === 'bot') fail('ERROR: [youtube] x: Sign in to confirm you’re not a bot')
 else if (mode === 'age') fail('ERROR: [youtube] x: Sign in to confirm your age')
 else if (mode === 'gone') fail('ERROR: [youtube] x: Video unavailable')

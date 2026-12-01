@@ -195,6 +195,23 @@ describe('ImportService', () => {
     expect(imports(code)[0]).toMatchObject({ status: 'failed', error: "Couldn't fetch that song. Try again." })
   })
 
+  test('a fetcher that ignores cancellation still cannot hold up the queue', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    let probes = 0
+    const stubborn: AudioFetcher = {
+      probe: () => { probes++; return new Promise<Probe>(() => {}) },
+      download: () => new Promise<FetchedAudio>(() => {}),
+    }
+    const s = new ImportService(manager, storage, stubborn, { tmpRoot, log: () => {} })
+    const { code, host } = room()
+    s.start(code, host, LINK)
+    s.start(code, host, LINK)
+    await until(() => probes === 1)
+    vi.advanceTimersByTime(30_000)
+    await until(() => probes === 2)
+    expect(imports(code)[0]).toMatchObject({ status: 'failed', error: "Couldn't fetch that song. Try again." })
+  })
+
   test('temp folders are removed after success and after failure', async () => {
     const { code, host } = room()
     service.start(code, host, LINK)

@@ -34,35 +34,57 @@ interface RunResult {
   stderr: string
 }
 
-/** Runs a program without a shell; aborting kills it and rejects with a generic failure. */
+/**
+ * Runs a program without a shell, in its own process group. Aborting kills the whole group
+ * (yt-dlp's one-file build runs a second process, and it starts node itself) and rejects at once,
+ * without waiting for pipes that a stray process might still hold open.
+ */
 function run(cmd: string, args: string[], signal: AbortSignal): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new ImportError('failed', 'aborted before start'))
-    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
     let stdout = ''
     let stderr = ''
+    let settled = false
+    const finish = (fn: () => void) => {
+      if (settled) return
+      settled = true
+      signal.removeEventListener('abort', onAbort)
+      fn()
+    }
+    const killGroup = () => {
+      try {
+        if (child.pid) process.kill(-child.pid, 'SIGKILL')
+      } catch {
+        child.kill('SIGKILL')
+      }
+    }
+    const onAbort = () => {
+      killGroup()
+      child.stdout.destroy()
+      child.stderr.destroy()
+      finish(() => reject(new ImportError('failed', `${cmd} timed out or was cancelled`)))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
     child.stdout.on('data', (d) => (stdout += d))
     child.stderr.on('data', (d) => (stderr = (stderr + d).slice(-8000)))
-    const onAbort = () => child.kill('SIGKILL')
-    signal.addEventListener('abort', onAbort, { once: true })
-    child.on('error', (err) => {
-      signal.removeEventListener('abort', onAbort)
-      reject(new ImportError('failed', `${cmd}: ${err.message}`))
-    })
-    child.on('close', (code) => {
-      signal.removeEventListener('abort', onAbort)
-      if (signal.aborted) return reject(new ImportError('failed', `${cmd} timed out or was cancelled`))
-      resolve({ code, stdout, stderr })
-    })
+    child.on('error', (err) => finish(() => reject(new ImportError('failed', `${cmd}: ${err.message}`))))
+    child.on('close', (code) => finish(() => resolve({ code, stdout, stderr })))
   })
 }
 
-/** True when the program starts and exits successfully. */
-export async function checkBinary(path: string, args: string[]): Promise<boolean> {
+export const CHECK_TIMEOUT_MS = 10_000
+
+/** True when the program starts and exits successfully within the time limit. */
+export async function checkBinary(path: string, args: string[], timeoutMs = CHECK_TIMEOUT_MS): Promise<boolean> {
+  const ac = new AbortController()
+  const timer = setTimeout(() => ac.abort(), timeoutMs)
   try {
-    return (await run(path, args, new AbortController().signal)).code === 0
+    return (await run(path, args, ac.signal)).code === 0
   } catch {
     return false
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -98,11 +120,13 @@ export class YtDlpFetcher implements AudioFetcher {
   }
 
   async download(videoId: string, destDir: string, signal: AbortSignal): Promise<FetchedAudio> {
-    await this.ytdlp([
+    const log = await this.ytdlp([
       '-f', 'bestaudio[ext=m4a]/bestaudio', '--max-filesize', '30M', '--no-part',
       '-o', join(destDir, 'source.%(ext)s'), ...this.baseArgs(), canonicalVideoUrl(videoId),
     ], signal)
     const source = (await readdir(destDir)).find((f) => f.startsWith('source.'))
+    // Over --max-filesize, yt-dlp skips the file, says so on stdout and still exits 0.
+    if (!source && /max-filesize/i.test(log)) throw new ImportError('too_long', 'over max-filesize')
     if (!source) throw new ImportError('failed', 'yt-dlp produced no file')
     const out = join(destDir, 'audio.m4a')
     const codec = source.endsWith('.m4a') ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '160k']

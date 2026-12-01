@@ -138,9 +138,16 @@ export class ImportService {
     if (this.manager.get(code)?.imports.some((i) => i.id === id)) this.manager.apply(code, { type: 'importRemoved', id })
   }
 
+  /** Aborts the job after `ms`, and gives up waiting even if the fetcher ignores the abort. */
   private withTimeout<T>(job: Job, ms: number, work: () => Promise<T>): Promise<T> {
-    const timer = setTimeout(() => job.controller.abort(), ms)
-    return work().finally(() => clearTimeout(timer))
+    let timer: NodeJS.Timeout | undefined
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        job.controller.abort()
+        reject(new ImportError('failed', `timed out after ${ms} ms`))
+      }, ms)
+    })
+    return Promise.race([work(), timeout]).finally(() => clearTimeout(timer))
   }
 
   private async process(job: Job) {

@@ -336,6 +336,7 @@ describe('gateway link imports', () => {
     a.send({ type: 'ping', t0: 1 })
     await a.next('pong')
     expect(calls.filter((c) => c[0] === 'start')).toHaveLength(8)
+    expect(a.messages.some((m) => m.type === 'error' && m.code === 'IMPORT_REJECTED' && /slow down/i.test(m.message))).toBe(true)
   })
 
   test('guests cannot import in host-only mode', async () => {

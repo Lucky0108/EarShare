@@ -98,6 +98,52 @@ describe('YtDlpFetcher', () => {
   })
 })
 
+describe('YtDlpFetcher process handling', () => {
+  const env = process.env
+  let dir: string
+  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'musync-fetch-')) })
+  afterEach(async () => { process.env = env; await rm(dir, { recursive: true, force: true }) })
+
+  test('aborting kills helper processes that hold the output open', async () => {
+    const pidFile = join(dir, 'pid')
+    process.env = { ...env, FAKE_YTDLP_MODE: 'hang-child', FAKE_YTDLP_PIDFILE: pidFile }
+    const ac = new AbortController()
+    const p = new YtDlpFetcher({ ytdlpPath, ffmpegPath }).probe(ID, ac.signal).catch((e) => e)
+    let pid = 0
+    for (let i = 0; i < 100 && !pid; i++) {
+      await new Promise((r) => setTimeout(r, 20))
+      pid = Number(await readFile(pidFile, 'utf8').catch(() => '0'))
+    }
+    const started = Date.now()
+    ac.abort()
+    const err = await p
+    expect((err as ImportError).kind).toBe('failed')
+    expect(Date.now() - started).toBeLessThan(1000)
+    await new Promise((r) => setTimeout(r, 100))
+    // Dead means gone, or a zombie waiting for a container init that never reaps it.
+    const state = await readFile(`/proc/${pid}/status`, 'utf8').then((t) => /State:\s+(\w)/.exec(t)?.[1]).catch(() => 'gone')
+    expect(['gone', 'Z']).toContain(state)
+  })
+
+  test('a file over the size limit is reported as too long', async () => {
+    process.env = { ...env, FAKE_YTDLP_MODE: 'max-filesize' }
+    const err = await new YtDlpFetcher({ ytdlpPath, ffmpegPath }).download(ID, dir, new AbortController().signal).catch((e) => e)
+    expect((err as ImportError).kind).toBe('too_long')
+  })
+})
+
+test('checkBinary gives up on a program that never answers', async () => {
+  const env = process.env
+  process.env = { ...env, FAKE_YTDLP_MODE: 'hang' }
+  try {
+    const started = Date.now()
+    expect(await checkBinary(ytdlpPath, ['-J'], 300)).toBe(false)
+    expect(Date.now() - started).toBeLessThan(1500)
+  } finally {
+    process.env = env
+  }
+})
+
 test('checkBinary is false for a missing program and true for a working one', async () => {
   expect(await checkBinary('/nonexistent/yt-dlp', ['--version'])).toBe(false)
   await chmod(ytdlpPath, 0o755)
