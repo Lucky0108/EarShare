@@ -29,7 +29,7 @@ export const TrackSchema = z.object({
 export type Track = z.infer<typeof TrackSchema>
 
 export const PlayStateSchema = z.object({
-  status: z.enum(['stopped', 'playing', 'paused']),
+  status: z.enum(['stopped', 'loading', 'playing', 'paused']),
   trackId: z.string().nullable(),
   positionSec: z.number().min(0),
   startAtServerTime: z.number().nullable(),

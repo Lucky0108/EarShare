@@ -52,3 +52,13 @@ describe('ClockEstimator', () => {
     expect(new ClockEstimator().offset()).toBe(0)
   })
 })
+
+import { qualityFor } from '../src/clock'
+describe('qualityFor', () => {
+  test('matches estimator thresholds', () => {
+    expect(qualityFor(30, 1)).toBe('good')
+    expect(qualityFor(120, 1)).toBe('ok')
+    expect(qualityFor(300, 1)).toBe('poor')
+    expect(qualityFor(30, 25)).toBe('poor')
+  })
+})

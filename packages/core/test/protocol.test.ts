@@ -50,3 +50,9 @@ describe('parseServerMessage', () => {
     expect(parseServerMessage(JSON.stringify(msg))).toEqual(msg)
   })
 })
+
+describe('loading play state', () => {
+  test('a loading play state is valid', () => {
+    expect(parseServerMessage(JSON.stringify({ type: 'scheduled', play: { status: 'loading', trackId: 't1', positionSec: 0, startAtServerTime: null } }))).not.toBeNull()
+  })
+})

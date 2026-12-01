@@ -70,10 +70,12 @@ export class ClockEstimator {
   }
 
   quality(): Quality {
-    const rtt = this.rtt()
-    const jitter = this.jitter()
-    if (rtt > 250 || jitter > 20) return 'poor'
-    if (rtt < 80 && jitter < 5) return 'good'
-    return 'ok'
+    return qualityFor(this.rtt(), this.jitter())
   }
+}
+
+export function qualityFor(rtt: number, jitter: number): Quality {
+  if (rtt > 250 || jitter > 20) return 'poor'
+  if (rtt < 80 && jitter < 5) return 'good'
+  return 'ok'
 }
