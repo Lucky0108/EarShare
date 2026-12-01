@@ -39,8 +39,10 @@ class FakeFetcher implements AudioFetcher {
 }
 
 const tick = () => new Promise((r) => setImmediate(r))
+/** Waits (up to 3 s of real time) for real file-system work to let a condition become true. */
 async function until(cond: () => boolean) {
-  for (let i = 0; i < 200 && !cond(); i++) await tick()
+  const deadline = Date.now() + 3000
+  while (!cond() && Date.now() < deadline) await tick()
   if (!cond()) throw new Error('condition never became true')
 }
 
