@@ -25,6 +25,8 @@ else if (args.includes('-J')) {
   const info = { title: 'Test Song', duration: 61, live_status: 'not_live' }
   if (mode === 'live') info.live_status = 'is_live'
   if (mode === 'long') info.duration = 1500
+  if (mode === 'preview') info.formats = [{ format_id: 'hls_mp3_1_0_preview', format_note: 'Preview' }]
+  if (mode === 'playlist') { info._type = 'playlist'; info.entries = [] }
   console.log(JSON.stringify(info))
 } else {
   const out = args[args.indexOf('-o') + 1].replace('%(ext)s', 'm4a')

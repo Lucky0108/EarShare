@@ -3,12 +3,14 @@ import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ImportError, classifyYtDlpError, importErrorMessage } from '../src/imports/errors'
+import { parseMediaLink } from '@musync/core'
 import { YtDlpFetcher, checkBinary } from '../src/imports/fetcher'
 
 const FIX = join(import.meta.dirname, 'fixtures')
 const ytdlpPath = join(FIX, 'fake-yt-dlp.mjs')
 const ffmpegPath = join(FIX, 'fake-ffmpeg.mjs')
-const ID = 'dQw4w9WgXcQ'
+const ID = parseMediaLink('https://youtu.be/dQw4w9WgXcQ')!
+const SC = parseMediaLink('https://soundcloud.com/odesza/a-moment-apart')!
 
 describe('classifyYtDlpError', () => {
   test.each([
@@ -21,6 +23,8 @@ describe('classifyYtDlpError', () => {
     ['ERROR: [youtube] x: Video unavailable', 'unavailable'],
     ['ERROR: The uploader has not made this video available in your country', 'unavailable'],
     ['File is larger than max-filesize (40000000 bytes > 31457280 bytes). Aborting.', 'too_long'],
+    ['ERROR: [soundcloud] x: Unable to download JSON metadata: HTTP Error 404: Not Found', 'unavailable'],
+    ['ERROR: [soundcloud] x: This track is not available from your location', 'unavailable'],
     ['ERROR: something odd', 'failed'],
   ])('%s → %s', (stderr, kind) => {
     expect(classifyYtDlpError(stderr)).toBe(kind)
@@ -29,6 +33,10 @@ describe('classifyYtDlpError', () => {
 
 test('importErrorMessage has the agreed copy', () => {
   expect(importErrorMessage('blocked')).toBe('YouTube is blocking the server right now. Try again later.')
+  expect(importErrorMessage('blocked', 'soundcloud')).toBe('SoundCloud is blocking the server right now. Try again later.')
+  expect(importErrorMessage('preview')).toBe("SoundCloud only shares a 30-second preview of that song, so it can't be added.")
+  expect(importErrorMessage('playlist')).toBe("That's a playlist. Paste a link to a single song.")
+  expect(importErrorMessage('bad_link')).toBe("That doesn't look like a YouTube or SoundCloud link.")
   expect(importErrorMessage('too_long')).toBe("That's too long. Songs can be up to 20 minutes.")
 })
 
@@ -58,7 +66,7 @@ describe('YtDlpFetcher', () => {
     expect(await f.probe(ID, signal())).toEqual({ title: 'Test Song', durationSec: 61 })
     const [argv] = await calls()
     expect(argv).toEqual(expect.arrayContaining(['-J', '--no-playlist', '--js-runtimes', 'node']))
-    expect(argv!.at(-1)).toBe(`https://www.youtube.com/watch?v=${ID}`)
+    expect(argv!.at(-1)).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
   })
 
   test('cookies and proxy are passed through', async () => {
@@ -76,6 +84,18 @@ describe('YtDlpFetcher', () => {
       expect(err).toBeInstanceOf(ImportError)
       expect((err as ImportError).kind).toBe(kind)
     })
+
+  test('a SoundCloud track is probed by its rebuilt URL', async () => {
+    expect(await new YtDlpFetcher({ ytdlpPath, ffmpegPath }).probe(SC, signal())).toEqual({ title: 'Test Song', durationSec: 61 })
+    const [argv] = await calls()
+    expect(argv!.at(-1)).toBe('https://soundcloud.com/odesza/a-moment-apart')
+  })
+
+  test.each([['preview', 'preview'], ['playlist', 'playlist']])('probe in %s mode fails with %s', async (m, kind) => {
+    mode(m)
+    const err = await new YtDlpFetcher({ ytdlpPath, ffmpegPath }).probe(SC, signal()).catch((e) => e)
+    expect((err as ImportError).kind).toBe(kind)
+  })
 
   test('download produces an m4a in the destination folder', async () => {
     const out = await new YtDlpFetcher({ ytdlpPath, ffmpegPath }).download(ID, dir, signal())

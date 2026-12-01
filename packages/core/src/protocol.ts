@@ -50,7 +50,9 @@ export type ImportStatus = z.infer<typeof ImportStatusSchema>
 /** A song someone asked to add from a link, while it is being fetched (or after it failed). */
 export const ImportEntrySchema = z.object({
   id: z.string(),
-  videoId: z.string(),
+  source: z.enum(['youtube', 'soundcloud']),
+  /** The video id, or the SoundCloud track path. */
+  mediaId: z.string(),
   title: z.string().nullable(),
   addedBy: z.string(),
   status: ImportStatusSchema,

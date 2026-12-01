@@ -118,7 +118,7 @@ describe('reduce', () => {
 })
 
 describe('imports', () => {
-  const entry = (id: string) => ({ id, videoId: 'dQw4w9WgXcQ', title: null, addedBy: 'host', status: 'waiting' as const, error: null, startedAt: 1 })
+  const entry = (id: string) => ({ id, source: 'youtube' as const, mediaId: 'dQw4w9WgXcQ', title: null, addedBy: 'host', status: 'waiting' as const, error: null, startedAt: 1 })
 
   test('a new room has no imports', () => {
     expect(createRoom('ABC234', m('host', 1)).imports).toEqual([])
