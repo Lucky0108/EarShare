@@ -37,7 +37,7 @@ export function ShareCode() {
   const share = async () => {
     const url = `${window.location.origin}/r/${code}`
     try {
-      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Join my Musync room', url })
+      if (navigator.share && window.matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Join my EarShare room', url })
       else {
         await navigator.clipboard.writeText(url)
         setCopied(true)
@@ -85,8 +85,8 @@ export function TopBar() {
   return (
     <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 lg:px-7 lg:py-[18px]">
       <div className="flex items-center gap-5">
-        <a href="/" aria-label="Musync home" className="hidden lg:block"><Logo size={28} /></a>
-        <a href="/" aria-label="Musync home" className="lg:hidden"><LogoMark size={28} /></a>
+        <a href="/" aria-label="EarShare home" className="hidden lg:block"><Logo size={28} /></a>
+        <a href="/" aria-label="EarShare home" className="lg:hidden"><LogoMark size={28} /></a>
         <ShareCode />
       </div>
       <div className="flex items-center gap-4">

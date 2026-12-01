@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import WebSocket from 'ws'
-import { parseServerMessage, type ClientMessage, type ServerMessage } from '@musync/core'
+import { parseServerMessage, type ClientMessage, type ServerMessage } from '@earshare/core'
 
 export class TestClient {
   readonly messages: ServerMessage[] = []

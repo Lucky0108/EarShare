@@ -1,4 +1,4 @@
-import type { MediaSource } from '@musync/core'
+import type { MediaSource } from '@earshare/core'
 
 export type ImportErrorKind =
   | 'bad_link' | 'unavailable' | 'sign_in' | 'live' | 'too_long' | 'blocked' | 'preview' | 'playlist' | 'failed'

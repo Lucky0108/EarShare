@@ -6,7 +6,7 @@ import { toneWav } from './e2e/tone'
 
 // Link imports run against stand-in programs, so tests never touch the network.
 const fixtures = resolve('apps/server/test/fixtures')
-const importAudio = join(tmpdir(), 'musync-e2e-import.wav')
+const importAudio = join(tmpdir(), 'earshare-e2e-import.wav')
 writeFileSync(importAudio, toneWav())
 
 const SERVER_PORT = 8090
@@ -25,7 +25,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'pnpm --filter @musync/server exec tsx src/index.ts',
+      command: 'pnpm --filter @earshare/server exec tsx src/index.ts',
       url: `http://localhost:${SERVER_PORT}/health`,
       env: { PORT: String(SERVER_PORT), STORAGE: 'local', PUBLIC_URL: `http://localhost:${SERVER_PORT}`, UPLOAD_DIR: './e2e-uploads', CORS_ORIGIN: '*',
         YTDLP_PATH: join(fixtures, 'fake-yt-dlp.mjs'), FFMPEG_PATH: join(fixtures, 'fake-ffmpeg.mjs'),
@@ -35,7 +35,7 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      command: `pnpm --filter @musync/web exec next dev -p ${WEB_PORT}`,
+      command: `pnpm --filter @earshare/web exec next dev -p ${WEB_PORT}`,
       url: `http://localhost:${WEB_PORT}`,
       env: { NEXT_PUBLIC_SERVER_URL: `http://localhost:${SERVER_PORT}` },
       reuseExistingServer: false,

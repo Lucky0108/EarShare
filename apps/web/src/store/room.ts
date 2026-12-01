@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { useStore } from 'zustand'
-import type { ErrorCode, RoomState } from '@musync/core'
+import type { ErrorCode, RoomState } from '@earshare/core'
 import type { SocketStatus } from '@/lib/socket'
 
 export type TrackStatus = 'loading' | 'ready' | 'failed'

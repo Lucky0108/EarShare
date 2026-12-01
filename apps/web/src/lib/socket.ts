@@ -1,4 +1,4 @@
-import { parseServerMessage, type ClientMessage, type ServerMessage } from '@musync/core'
+import { parseServerMessage, type ClientMessage, type ServerMessage } from '@earshare/core'
 
 export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed'
 type Handler<T extends ServerMessage['type']> = (msg: Extract<ServerMessage, { type: T }>) => void

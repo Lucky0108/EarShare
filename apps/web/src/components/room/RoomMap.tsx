@@ -1,6 +1,6 @@
 'use client'
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { gainFor, type Point } from '@musync/core'
+import { gainFor, type Point } from '@earshare/core'
 import { IconDevice } from '../icons'
 import { EMPTY, useCan, useController, useRoomState } from './RoomContext'
 

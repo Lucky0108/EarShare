@@ -1,5 +1,5 @@
 import { vi } from 'vitest'
-import type { RoomState } from '@musync/core'
+import type { RoomState } from '@earshare/core'
 import { RoomController } from '@/lib/room-controller'
 import { createRoomStore } from '@/store/room'
 import { RoomProvider } from '@/components/room/RoomContext'

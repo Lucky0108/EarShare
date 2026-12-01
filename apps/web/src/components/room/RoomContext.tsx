@@ -1,6 +1,6 @@
 'use client'
 import { createContext, useContext } from 'react'
-import { canPerform, type Capability, type Member } from '@musync/core'
+import { canPerform, type Capability, type Member } from '@earshare/core'
 import type { RoomController } from '@/lib/room-controller'
 import { useRoom, type RoomStore, type RoomStoreState } from '@/store/room'
 

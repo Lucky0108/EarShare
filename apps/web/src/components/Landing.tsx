@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { ROOM_CODE_LENGTH } from '@musync/core'
+import { ROOM_CODE_LENGTH } from '@earshare/core'
 import { getName, rerollName } from '@/lib/identity'
 import { normalizeCode } from '@/lib/room-code'
 import { Logo } from './Logo'

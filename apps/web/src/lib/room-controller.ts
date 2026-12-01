@@ -1,4 +1,4 @@
-import { gainFor, positionAt, type ClientMessage, type PlayState, type PlaybackCommand, type Point, type RoomMode, type RoomState } from '@musync/core'
+import { gainFor, positionAt, type ClientMessage, type PlayState, type PlaybackCommand, type Point, type RoomMode, type RoomState } from '@earshare/core'
 import { AudioEngine } from './audio/engine'
 import { audioToServerTime, serverToAudioTime } from './audio/clock-map'
 import { startClock, type ClockHandle } from './clock-client'

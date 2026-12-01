@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ImportService } from '../src/imports/service'
 import { ImportError } from '../src/imports/errors'
-import type { MediaLink } from '@musync/core'
+import type { MediaLink } from '@earshare/core'
 import type { AudioFetcher, FetchedAudio, Probe } from '../src/imports/fetcher'
 import { RoomManager } from '../src/rooms/manager'
 import { LocalStorage } from '../src/storage/local'
@@ -56,8 +56,8 @@ describe('ImportService', () => {
   let service: ImportService
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'musync-store-'))
-    tmpRoot = await mkdtemp(join(tmpdir(), 'musync-tmp-'))
+    root = await mkdtemp(join(tmpdir(), 'earshare-store-'))
+    tmpRoot = await mkdtemp(join(tmpdir(), 'earshare-tmp-'))
     storage = new LocalStorage(root, 'http://localhost:8080')
     manager = new RoomManager(storage)
     fetcher = new FakeFetcher()

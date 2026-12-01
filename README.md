@@ -1,4 +1,4 @@
-# Musync
+# EarShare
 
 Turn every phone, tablet and laptop in a room into one synchronized sound system. Start a room, share the six-character code, drop in some songs and press play: every device starts the same track at the same instant, straight from the browser.
 

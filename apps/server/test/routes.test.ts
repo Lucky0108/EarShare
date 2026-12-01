@@ -14,7 +14,7 @@ let manager: RoomManager
 let code: string
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'musync-routes-'))
+  root = await mkdtemp(join(tmpdir(), 'earshare-routes-'))
   const storage = new LocalStorage(root, 'http://localhost:8080')
   manager = new RoomManager(storage)
   app = buildApp(manager, storage, loadConfig({ CORS_ORIGIN: 'http://localhost:3000' }))

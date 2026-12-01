@@ -4,7 +4,7 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import {
   canPerform, computeLead, parseClientMessage, positionAt, qualityFor,
   type Capability, type ClientMessage, type ErrorCode, type PlayState, type PlaybackCommand, type RoomState, type ServerMessage,
-} from '@musync/core'
+} from '@earshare/core'
 import type { RoomManager } from '../rooms/manager'
 
 export const READY_TIMEOUT_MS = 8000

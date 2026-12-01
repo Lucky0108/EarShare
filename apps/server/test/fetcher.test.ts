@@ -3,7 +3,7 @@ import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ImportError, classifyYtDlpError, importErrorMessage } from '../src/imports/errors'
-import { parseMediaLink } from '@musync/core'
+import { parseMediaLink } from '@earshare/core'
 import { YtDlpFetcher, checkBinary } from '../src/imports/fetcher'
 
 const FIX = join(import.meta.dirname, 'fixtures')
@@ -51,7 +51,7 @@ describe('YtDlpFetcher', () => {
     await chmod(ffmpegPath, 0o755)
   })
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'musync-fetch-'))
+    dir = await mkdtemp(join(tmpdir(), 'earshare-fetch-'))
     log = join(dir, 'argv.log')
     process.env = { ...env, FAKE_YTDLP_LOG: log, FAKE_YTDLP_MODE: 'ok' }
   })
@@ -132,7 +132,7 @@ describe('YtDlpFetcher', () => {
 describe('YtDlpFetcher process handling', () => {
   const env = process.env
   let dir: string
-  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'musync-fetch-')) })
+  beforeEach(async () => { dir = await mkdtemp(join(tmpdir(), 'earshare-fetch-')) })
   afterEach(async () => { process.env = env; await rm(dir, { recursive: true, force: true }) })
 
   test('aborting kills helper processes that hold the output open', async () => {

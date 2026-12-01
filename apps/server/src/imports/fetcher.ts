@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { MAX_IMPORT_SECONDS, type MediaLink } from '@musync/core'
+import { MAX_IMPORT_SECONDS, type MediaLink } from '@earshare/core'
 import { ImportError, classifyYtDlpError } from './errors'
 
 export interface Probe {
