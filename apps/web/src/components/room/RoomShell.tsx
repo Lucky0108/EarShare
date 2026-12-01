@@ -48,7 +48,7 @@ export function RoomShell({ map, chat, overlay }: ShellSlots) {
       {/* Desktop: three columns */}
       <div className="hidden min-h-0 flex-1 lg:grid lg:grid-cols-[340px_minmax(0,1fr)_360px]">
         <aside aria-label="Queue" className="overflow-y-auto border-r border-line p-6"><Queue /></aside>
-        <main className="flex min-h-0 flex-col items-center gap-6 overflow-y-auto px-14 py-6">
+        <main className="flex min-h-0 flex-col items-center gap-5 overflow-y-auto px-14 py-5">
           <div role="tablist" aria-label="Centre view" className="flex rounded-[12px] border border-line bg-surface p-1">
             {(['player', 'map'] as const).map((v) => (
               <button key={v} role="tab" type="button" aria-selected={centre === v} onClick={() => setCentre(v)}
@@ -58,7 +58,7 @@ export function RoomShell({ map, chat, overlay }: ShellSlots) {
             ))}
           </div>
           <div className="flex w-full flex-1 items-center justify-center">
-            {centre === 'player' ? <Player size={340} /> : <div className="w-full max-w-[560px]">{map}</div>}
+            {centre === 'player' ? <Player size={290} /> : <div className="w-full max-w-[560px]">{map}</div>}
           </div>
         </main>
         <aside aria-label="People and chat" className="flex min-h-0 flex-col border-l border-line">

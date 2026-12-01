@@ -30,7 +30,7 @@ export function People() {
               <button type="button" onClick={() => controller.transferHost(m.id)}
                 className="rounded-lg px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-text">Make host</button>
             )}
-            <span className={`w-[88px] text-right text-xs tabular-nums ${m.connected && m.quality ? qualityColor[m.quality] : 'text-muted'}`}>
+            <span className={`shrink-0 text-right text-xs tabular-nums ${m.connected && m.quality ? qualityColor[m.quality] : 'text-muted'}`}>
               {!m.connected ? 'reconnecting…' : m.rtt !== undefined ? `${Math.round(m.rtt)} ms` : 'syncing…'}
             </span>
           </li>

@@ -27,8 +27,14 @@ export function startClock(socket: ReconnectingSocket, opts: { now?: () => numbe
 
   const ping = () => socket.send({ type: 'ping', t0: now() })
 
+  const report = () => {
+    if (estimator.ready) socket.send({ type: 'syncReport', rtt: estimator.rtt(), jitter: estimator.jitter() })
+  }
+
   const offPong = socket.on('pong', (m) => {
+    const wasReady = estimator.ready
     estimator.add(clockSample(m.t0, m.t1, m.t2, now()))
+    if (!wasReady && estimator.ready) report()
   })
 
   function burst() {
@@ -46,9 +52,7 @@ export function startClock(socket: ReconnectingSocket, opts: { now?: () => numbe
     }, BURST_SPACING_MS)
   }
 
-  const reportTimer = setInterval(() => {
-    if (estimator.ready) socket.send({ type: 'syncReport', rtt: estimator.rtt(), jitter: estimator.jitter() })
-  }, REPORT_INTERVAL_MS)
+  const reportTimer = setInterval(report, REPORT_INTERVAL_MS)
 
   const offOpen = socket.onOpen(() => {
     estimator = new ClockEstimator()

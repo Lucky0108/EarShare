@@ -47,3 +47,15 @@ describe('startClock', () => {
     clock.stop()
   })
 })
+
+describe('first sync report', () => {
+  test('is sent as soon as the estimator becomes ready', () => {
+    const socket = new ReconnectingSocket('ws://x/ws', FakeWebSocket as unknown as typeof WebSocket)
+    const ws = FakeWebSocket.instances[0]!
+    ws.open()
+    const clock = startClock(socket, { now: () => 0 })
+    for (let i = 0; i < 5; i++) ws.receive({ type: 'pong', t0: 0, t1: 5, t2: 5 })
+    expect(ws.sent.map((d) => JSON.parse(d)).filter((m) => m.type === 'syncReport')).toHaveLength(1)
+    clock.stop()
+  })
+})
