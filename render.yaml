@@ -23,3 +23,9 @@ services:
         sync: false
       - key: S3_PUBLIC_BASE_URL
         sync: false
+      - key: LINK_IMPORTS
+        value: "on"
+      - key: YTDLP_COOKIES
+        sync: false
+      - key: YTDLP_PROXY
+        sync: false

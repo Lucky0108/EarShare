@@ -9,6 +9,8 @@ export interface Storage {
   stat(key: string): Promise<{ sizeBytes: number } | null>
   publicUrl(key: string): Promise<string>
   deletePrefix(prefix: string): Promise<void>
+  /** Stores a file the server itself produced (used by link imports). */
+  putFile(key: string, filePath: string, contentType: string): Promise<{ sizeBytes: number }>
 }
 
 export const roomPrefix = (code: string) => `rooms/${code}/`

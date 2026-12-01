@@ -9,6 +9,7 @@ function fakeStorage() {
     stat: async () => null,
     publicUrl: async (k) => k,
     deletePrefix: async (p) => { deleted.push(p) },
+    putFile: async () => ({ sizeBytes: 0 }),
   }
   return { storage, deleted }
 }
@@ -103,5 +104,26 @@ describe('RoomManager', () => {
     mgr.onChange((code, s) => seen.push(`${code}:${s.mode}`))
     mgr.apply(state.code, { type: 'setMode', mode: 'host' })
     expect(seen).toEqual([`${state.code}:host`])
+  })
+
+  test('onExpire fires once when an empty room expires', () => {
+    const { member, state } = mgr.create('dev-a', 'A')
+    const expired: string[] = []
+    mgr.onExpire((code) => expired.push(code))
+    mgr.disconnect(state.code, member.id)
+    vi.advanceTimersByTime(15_000 + 10 * 60_000 + 1)
+    expect(expired).toEqual([state.code])
+    expect(mgr.get(state.code)).toBeUndefined()
+  })
+
+  test('onExpire does not fire when someone rejoins first', () => {
+    const { member, state } = mgr.create('dev-a', 'A')
+    const expired: string[] = []
+    mgr.onExpire((code) => expired.push(code))
+    mgr.disconnect(state.code, member.id)
+    vi.advanceTimersByTime(15_000 + 60_000)
+    mgr.connect(state.code, 'dev-b', 'B')
+    vi.advanceTimersByTime(10 * 60_000)
+    expect(expired).toEqual([])
   })
 })

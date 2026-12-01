@@ -9,14 +9,15 @@ interface RoomContextValue {
   store: RoomStore
   serverUrl: string
   deviceId: string
+  importsEnabled: boolean
 }
 
 const Ctx = createContext<RoomContextValue | null>(null)
 
 export const EMPTY: never[] = []
 
-export function RoomProvider(props: { controller: RoomController; store: RoomStore; serverUrl?: string; deviceId?: string; children: React.ReactNode }) {
-  const value = { controller: props.controller, store: props.store, serverUrl: props.serverUrl ?? 'http://localhost:8080', deviceId: props.deviceId ?? 'd' }
+export function RoomProvider(props: { controller: RoomController; store: RoomStore; serverUrl?: string; deviceId?: string; importsEnabled?: boolean; children: React.ReactNode }) {
+  const value = { controller: props.controller, store: props.store, serverUrl: props.serverUrl ?? 'http://localhost:8080', deviceId: props.deviceId ?? 'd', importsEnabled: props.importsEnabled ?? false }
   return <Ctx.Provider value={value}>{props.children}</Ctx.Provider>
 }
 

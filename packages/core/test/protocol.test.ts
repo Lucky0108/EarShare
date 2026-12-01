@@ -8,6 +8,7 @@ const room: RoomState = {
   play: { status: 'stopped', trackId: null, positionSec: 0, startAtServerTime: null },
   spatial: { enabled: false, listener: { x: 0.5, y: 0.5 }, positions: { m1: { x: 0.5, y: 0.15 } } },
   chat: [],
+  imports: [],
 }
 
 describe('parseClientMessage', () => {
@@ -54,5 +55,16 @@ describe('parseServerMessage', () => {
 describe('loading play state', () => {
   test('a loading play state is valid', () => {
     expect(parseServerMessage(JSON.stringify({ type: 'scheduled', play: { status: 'loading', trackId: 't1', positionSec: 0, startAtServerTime: null } }))).not.toBeNull()
+  })
+})
+
+describe('import messages', () => {
+  test('accepts import and importDismiss', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'import', url: 'x' }))).toEqual({ type: 'import', url: 'x' })
+    expect(parseClientMessage(JSON.stringify({ type: 'importDismiss', id: 'a' }))).toEqual({ type: 'importDismiss', id: 'a' })
+  })
+
+  test('rejects an overly long link', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'import', url: 'x'.repeat(501) }))).toBeNull()
   })
 })

@@ -11,6 +11,17 @@ COPY apps/server apps/server
 RUN pnpm --filter @musync/server build
 
 FROM node:22-slim
+# Link imports need ffmpeg and yt-dlp. yt-dlp must stay current as YouTube changes:
+# on Render, "Clear build cache & deploy" pulls the newest release (or pin one with YTDLP_VERSION).
+ARG YTDLP_VERSION=latest
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg ca-certificates curl \
+ && if [ "$YTDLP_VERSION" = "latest" ]; then YTDLP_URL=https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux; \
+    else YTDLP_URL=https://github.com/yt-dlp/yt-dlp/releases/download/$YTDLP_VERSION/yt-dlp_linux; fi \
+ && curl -fsSL "$YTDLP_URL" -o /usr/local/bin/yt-dlp \
+ && chmod +x /usr/local/bin/yt-dlp \
+ && yt-dlp --version \
+ && apt-get purge -y curl && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /repo/apps/server/dist ./dist

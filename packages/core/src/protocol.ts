@@ -44,6 +44,21 @@ export const ChatMessageSchema = z.object({
 })
 export type ChatMessage = z.infer<typeof ChatMessageSchema>
 
+export const ImportStatusSchema = z.enum(['waiting', 'fetching', 'failed'])
+export type ImportStatus = z.infer<typeof ImportStatusSchema>
+
+/** A song someone asked to add from a link, while it is being fetched (or after it failed). */
+export const ImportEntrySchema = z.object({
+  id: z.string(),
+  videoId: z.string(),
+  title: z.string().nullable(),
+  addedBy: z.string(),
+  status: ImportStatusSchema,
+  error: z.string().nullable(),
+  startedAt: z.number(),
+})
+export type ImportEntry = z.infer<typeof ImportEntrySchema>
+
 export const RoomModeSchema = z.enum(['everyone', 'host'])
 export type RoomMode = z.infer<typeof RoomModeSchema>
 
@@ -60,6 +75,7 @@ export const RoomStateSchema = z.object({
     positions: z.record(z.string(), PointSchema),
   }),
   chat: z.array(ChatMessageSchema),
+  imports: z.array(ImportEntrySchema),
 })
 export type RoomState = z.infer<typeof RoomStateSchema>
 
@@ -93,11 +109,13 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('chat'), text: z.string().trim().min(1).max(500) }),
   z.object({ type: z.literal('react'), emoji: z.string().min(1).max(8) }),
+  z.object({ type: z.literal('import'), url: z.string().trim().min(1).max(500) }),
+  z.object({ type: z.literal('importDismiss'), id }),
   z.object({ type: z.literal('syncReport'), rtt: z.number().min(0), jitter: z.number().min(0) }),
 ])
 export type ClientMessage = z.infer<typeof ClientMessageSchema>
 
-export const ErrorCodeSchema = z.enum(['ROOM_NOT_FOUND', 'FORBIDDEN', 'BAD_MESSAGE', 'UPLOAD_REJECTED'])
+export const ErrorCodeSchema = z.enum(['ROOM_NOT_FOUND', 'FORBIDDEN', 'BAD_MESSAGE', 'UPLOAD_REJECTED', 'IMPORT_REJECTED'])
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>
 
 export const ServerMessageSchema = z.discriminatedUnion('type', [

@@ -116,3 +116,32 @@ describe('reduce', () => {
     expect(s.spatial.enabled).toBe(true)
   })
 })
+
+describe('imports', () => {
+  const entry = (id: string) => ({ id, videoId: 'dQw4w9WgXcQ', title: null, addedBy: 'host', status: 'waiting' as const, error: null, startedAt: 1 })
+
+  test('a new room has no imports', () => {
+    expect(createRoom('ABC234', m('host', 1)).imports).toEqual([])
+  })
+
+  test('importAdded appends an entry', () => {
+    const s = reduce(roomWith(), { type: 'importAdded', entry: entry('i1') })
+    expect(s.imports.map((i) => i.id)).toEqual(['i1'])
+  })
+
+  test('importUpdated patches only the matching entry', () => {
+    let s = reduce(roomWith(), { type: 'importAdded', entry: entry('i1') })
+    s = reduce(s, { type: 'importAdded', entry: entry('i2') })
+    s = reduce(s, { type: 'importUpdated', id: 'i2', patch: { status: 'fetching', title: 'Song' } })
+    expect(s.imports[0]).toEqual(entry('i1'))
+    expect(s.imports[1]).toMatchObject({ id: 'i2', status: 'fetching', title: 'Song' })
+  })
+
+  test('importRemoved drops the entry and leaves the queue alone', () => {
+    let s = reduce(roomWith(), { type: 'trackAdded', track: track('t1') })
+    s = reduce(s, { type: 'importAdded', entry: entry('i1') })
+    s = reduce(s, { type: 'importRemoved', id: 'i1' })
+    expect(s.imports).toEqual([])
+    expect(s.queue.map((t) => t.id)).toEqual(['t1'])
+  })
+})

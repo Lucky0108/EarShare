@@ -11,6 +11,7 @@ const storage: Storage = {
   stat: async () => null,
   publicUrl: async (k) => k,
   deletePrefix: async () => {},
+  putFile: async () => ({ sizeBytes: 0 }),
 }
 
 let server: Server
@@ -281,4 +282,81 @@ describe('review fixes', () => {
     expect(got).toBeGreaterThan(0)
     expect(got).toBeLessThanOrEqual(10)
   })
+})
+
+describe('gateway link imports', () => {
+  const calls: Array<[string, ...unknown[]]> = []
+  let reply: string | null = null
+  const imports = {
+    start: (code: string, memberId: string, link: string) => { calls.push(['start', code, memberId, link]); return reply },
+    dismiss: (code: string, memberId: string, id: string) => { calls.push(['dismiss', code, memberId, id]) },
+  }
+  let srv: Server
+  let wsUrl: string
+
+  beforeEach(async () => {
+    calls.length = 0
+    reply = null
+    srv = createServer()
+    attachGateway(srv, manager, { heartbeatMs: 200, imports })
+    wsUrl = await listen(srv)
+  })
+  afterEach(async () => {
+    clients.splice(0).forEach((c) => c.close())
+    await new Promise((r) => srv.close(r))
+  })
+
+  async function joined() {
+    const a = await TestClient.connect(wsUrl)
+    clients.push(a)
+    a.send({ type: 'create', deviceId: 'dev-a', name: 'Amber Otter' })
+    const w = await a.next('welcome')
+    return { a, code: w.state.code, me: w.memberId }
+  }
+
+  test('an import is handed to the service', async () => {
+    const { a, code, me } = await joined()
+    a.send({ type: 'import', url: 'https://youtu.be/dQw4w9WgXcQ' })
+    a.send({ type: 'importDismiss', id: 'i1' })
+    a.send({ type: 'ping', t0: 1 })
+    await a.next('pong')
+    expect(calls).toEqual([['start', code, me, 'https://youtu.be/dQw4w9WgXcQ'], ['dismiss', code, me, 'i1']])
+  })
+
+  test('a refusal goes back to the sender as IMPORT_REJECTED', async () => {
+    const { a } = await joined()
+    reply = 'nope'
+    a.send({ type: 'import', url: 'x' })
+    expect(await a.next('error')).toEqual({ type: 'error', code: 'IMPORT_REJECTED', message: 'nope' })
+  })
+
+  test('imports share the chat rate limit', async () => {
+    const { a } = await joined()
+    for (let i = 0; i < 9; i++) a.send({ type: 'import', url: `u${i}` })
+    a.send({ type: 'ping', t0: 1 })
+    await a.next('pong')
+    expect(calls.filter((c) => c[0] === 'start')).toHaveLength(8)
+    expect(a.messages.some((m) => m.type === 'error' && m.code === 'IMPORT_REJECTED' && /slow down/i.test(m.message))).toBe(true)
+  })
+
+  test('guests cannot import in host-only mode', async () => {
+    const { a, code } = await joined()
+    a.send({ type: 'setMode', mode: 'host' })
+    await a.next('state', (m) => m.state.mode === 'host')
+    const b = await TestClient.connect(wsUrl)
+    clients.push(b)
+    b.send({ type: 'join', roomCode: code, deviceId: 'dev-b', name: 'Neon Owl' })
+    await b.next('welcome')
+    b.send({ type: 'import', url: 'x' })
+    expect((await b.next('error')).code).toBe('FORBIDDEN')
+    expect(calls).toEqual([])
+  })
+})
+
+test('without an import service the link is refused politely', async () => {
+  const a = await client()
+  a.send({ type: 'create', deviceId: 'dev-a', name: 'Amber Otter' })
+  await a.next('welcome')
+  a.send({ type: 'import', url: 'https://youtu.be/dQw4w9WgXcQ' })
+  expect(await a.next('error')).toEqual({ type: 'error', code: 'IMPORT_REJECTED', message: 'Adding songs from links is turned off on this server.' })
 })

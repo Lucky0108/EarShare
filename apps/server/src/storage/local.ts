@@ -1,5 +1,5 @@
-import { rm, stat } from 'node:fs/promises'
-import { resolve, sep } from 'node:path'
+import { copyFile, mkdir, rm, stat } from 'node:fs/promises'
+import { dirname, resolve, sep } from 'node:path'
 import type { Storage, UploadTarget } from './types'
 
 /** Development storage: files live on the server's disk and are served by the /files route. */
@@ -42,5 +42,12 @@ export class LocalStorage implements Storage {
 
   async deletePrefix(prefix: string) {
     await rm(this.pathFor(prefix), { recursive: true, force: true })
+  }
+
+  async putFile(key: string, filePath: string, _contentType: string) {
+    const dest = this.pathFor(key)
+    await mkdir(dirname(dest), { recursive: true })
+    await copyFile(filePath, dest)
+    return { sizeBytes: (await stat(dest)).size }
   }
 }

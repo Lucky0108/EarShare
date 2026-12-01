@@ -3,6 +3,7 @@ import { IconBars, IconTrash, IconUp } from '../icons'
 import { formatTime } from '@/lib/format'
 import { useMemo } from 'react'
 import { EMPTY, useCan, useController, useRoomState } from './RoomContext'
+import { ImportRows } from './ImportRows'
 import { Uploader } from './Uploader'
 
 export function Queue() {
@@ -12,6 +13,7 @@ export function Queue() {
   const queue = useRoomState((s) => s.room?.queue ?? EMPTY)
   const playingId = useRoomState((s) => s.room?.play.trackId)
   const trackStatus = useRoomState((s) => s.trackStatus)
+  const importing = useRoomState((s) => (s.room?.imports.length ?? 0) > 0)
   const members = useRoomState((s) => s.room?.members ?? EMPTY)
   const names = useMemo(() => Object.fromEntries(members.map((m) => [m.id, m.name])), [members])
 
@@ -22,9 +24,9 @@ export function Queue() {
         <span className="text-[13px] text-muted">{queue.length} {queue.length === 1 ? 'song' : 'songs'}</span>
       </div>
       <Uploader />
-      {queue.length === 0 ? (
+      {queue.length === 0 ? (importing ? null : (
         <p className="rounded-2xl border border-line px-4 py-6 text-center text-sm text-muted">No songs yet. Add a few and press play.</p>
-      ) : (
+      )) : (
         <ol className="flex flex-col gap-1">
           {queue.map((t, i) => {
             const playing = t.id === playingId
@@ -60,6 +62,7 @@ export function Queue() {
           })}
         </ol>
       )}
+      <ImportRows />
     </div>
   )
 }

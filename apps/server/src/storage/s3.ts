@@ -1,4 +1,6 @@
 import { DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { createReadStream } from 'node:fs'
+import { stat as statFile } from 'node:fs/promises'
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner'
 import type { Storage, UploadTarget } from './types'
 
@@ -57,5 +59,13 @@ export class S3Storage implements Storage {
       if (keys.length) await this.client.send(new DeleteObjectsCommand({ Bucket: this.opts.bucket, Delete: { Objects: keys } }))
       token = page.IsTruncated ? page.NextContinuationToken : undefined
     } while (token)
+  }
+
+  async putFile(key: string, filePath: string, contentType: string) {
+    const { size } = await statFile(filePath)
+    await this.client.send(new PutObjectCommand({
+      Bucket: this.opts.bucket, Key: key, ContentType: contentType, ContentLength: size, Body: createReadStream(filePath),
+    }))
+    return { sizeBytes: size }
   }
 }
