@@ -1,0 +1,105 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'vitest'
+import { chmod, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ImportError, classifyYtDlpError, importErrorMessage } from '../src/imports/errors'
+import { YtDlpFetcher, checkBinary } from '../src/imports/fetcher'
+
+const FIX = join(import.meta.dirname, 'fixtures')
+const ytdlpPath = join(FIX, 'fake-yt-dlp.mjs')
+const ffmpegPath = join(FIX, 'fake-ffmpeg.mjs')
+const ID = 'dQw4w9WgXcQ'
+
+describe('classifyYtDlpError', () => {
+  test.each([
+    ['ERROR: [youtube] x: Sign in to confirm you’re not a bot', 'blocked'],
+    ['ERROR: unable to download: HTTP Error 429: Too Many Requests', 'blocked'],
+    ['ERROR: HTTP Error 403: Forbidden', 'blocked'],
+    ['ERROR: [youtube] x: Sign in to confirm your age', 'sign_in'],
+    ['ERROR: This video is available to this channel\'s members-only', 'sign_in'],
+    ['ERROR: [youtube] x: Private video', 'unavailable'],
+    ['ERROR: [youtube] x: Video unavailable', 'unavailable'],
+    ['ERROR: The uploader has not made this video available in your country', 'unavailable'],
+    ['File is larger than max-filesize (40000000 bytes > 31457280 bytes). Aborting.', 'too_long'],
+    ['ERROR: something odd', 'failed'],
+  ])('%s → %s', (stderr, kind) => {
+    expect(classifyYtDlpError(stderr)).toBe(kind)
+  })
+})
+
+test('importErrorMessage has the agreed copy', () => {
+  expect(importErrorMessage('blocked')).toBe('YouTube is blocking the server right now. Try again later.')
+  expect(importErrorMessage('too_long')).toBe("That's too long. Songs can be up to 20 minutes.")
+})
+
+describe('YtDlpFetcher', () => {
+  let dir: string
+  let log: string
+  const env = process.env
+  beforeAll(async () => {
+    await chmod(ytdlpPath, 0o755)
+    await chmod(ffmpegPath, 0o755)
+  })
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'musync-fetch-'))
+    log = join(dir, 'argv.log')
+    process.env = { ...env, FAKE_YTDLP_LOG: log, FAKE_YTDLP_MODE: 'ok' }
+  })
+  afterEach(async () => {
+    process.env = env
+    await rm(dir, { recursive: true, force: true })
+  })
+  const calls = async () => (await readFile(log, 'utf8')).trim().split('\n').map((l) => JSON.parse(l) as string[])
+  const signal = () => new AbortController().signal
+  const mode = (m: string) => { process.env.FAKE_YTDLP_MODE = m }
+
+  test('probe returns title and duration and passes safe arguments', async () => {
+    const f = new YtDlpFetcher({ ytdlpPath, ffmpegPath })
+    expect(await f.probe(ID, signal())).toEqual({ title: 'Test Song', durationSec: 61 })
+    const [argv] = await calls()
+    expect(argv).toEqual(expect.arrayContaining(['-J', '--no-playlist', '--js-runtimes', 'node']))
+    expect(argv!.at(-1)).toBe(`https://www.youtube.com/watch?v=${ID}`)
+  })
+
+  test('cookies and proxy are passed through', async () => {
+    const f = new YtDlpFetcher({ ytdlpPath, ffmpegPath, cookiesFile: '/tmp/c.txt', proxy: 'http://p:1' })
+    await f.probe(ID, signal())
+    const [argv] = await calls()
+    expect(argv!.join(' ')).toContain('--cookies /tmp/c.txt')
+    expect(argv!.join(' ')).toContain('--proxy http://p:1')
+  })
+
+  test.each([['live', 'live'], ['long', 'too_long'], ['bot', 'blocked'], ['age', 'sign_in'], ['gone', 'unavailable']])(
+    'probe in %s mode fails with %s', async (m, kind) => {
+      mode(m)
+      const err = await new YtDlpFetcher({ ytdlpPath, ffmpegPath }).probe(ID, signal()).catch((e) => e)
+      expect(err).toBeInstanceOf(ImportError)
+      expect((err as ImportError).kind).toBe(kind)
+    })
+
+  test('download produces an m4a in the destination folder', async () => {
+    const out = await new YtDlpFetcher({ ytdlpPath, ffmpegPath }).download(ID, dir, signal())
+    expect(out.path.startsWith(dir)).toBe(true)
+    expect(out.path.endsWith('.m4a')).toBe(true)
+    expect(out).toMatchObject({ contentType: 'audio/mp4', sizeBytes: 2048 })
+    const [argv] = await calls()
+    expect(argv).toEqual(expect.arrayContaining(['-f', 'bestaudio[ext=m4a]/bestaudio', '--max-filesize', '30M']))
+  })
+
+  test('an aborted hanging process fails quickly', async () => {
+    mode('hang')
+    const ac = new AbortController()
+    const started = Date.now()
+    const p = new YtDlpFetcher({ ytdlpPath, ffmpegPath }).probe(ID, ac.signal).catch((e) => e)
+    setTimeout(() => ac.abort(), 100)
+    const err = await p
+    expect((err as ImportError).kind).toBe('failed')
+    expect(Date.now() - started).toBeLessThan(1000)
+  })
+})
+
+test('checkBinary is false for a missing program and true for a working one', async () => {
+  expect(await checkBinary('/nonexistent/yt-dlp', ['--version'])).toBe(false)
+  await chmod(ytdlpPath, 0o755)
+  expect(await checkBinary(ytdlpPath, ['--version'])).toBe(true)
+})
