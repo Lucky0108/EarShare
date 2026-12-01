@@ -28,6 +28,13 @@ describe('identity', () => {
     setName('  ' + 'x'.repeat(50) + '  ')
     expect(getName()).toBe('x'.repeat(40))
   })
+  test('keeps the name and device id saved under the old app name', () => {
+    localStorage.setItem('musync.name', 'Old Name')
+    localStorage.setItem('musync.deviceId', '11111111-2222-4333-8444-555555555555')
+    expect(getName()).toBe('Old Name')
+    expect(getDeviceId()).toBe('11111111-2222-4333-8444-555555555555')
+    expect(localStorage.getItem('earshare.name')).toBe('Old Name')
+  })
   test('works when localStorage throws', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked') })
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })

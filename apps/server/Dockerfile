@@ -5,10 +5,10 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages/core/package.json packages/core/
 COPY apps/server/package.json apps/server/
-RUN pnpm install --frozen-lockfile --filter @musync/server...
+RUN pnpm install --frozen-lockfile --filter @earshare/server...
 COPY packages/core packages/core
 COPY apps/server apps/server
-RUN pnpm --filter @musync/server build
+RUN pnpm --filter @earshare/server build
 
 FROM node:22-slim
 # Link imports need ffmpeg and yt-dlp. yt-dlp must stay current as YouTube changes:

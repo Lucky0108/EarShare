@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { createRoom, reduce, roomCode, type Member, type RoomAction, type RoomState } from '@musync/core'
+import { createRoom, reduce, roomCode, type Member, type RoomAction, type RoomState } from '@earshare/core'
 import { roomPrefix, type Storage } from '../storage'
 
 export const RECONNECT_GRACE_MS = 15_000

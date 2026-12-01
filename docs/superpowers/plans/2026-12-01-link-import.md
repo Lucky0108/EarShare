@@ -67,11 +67,11 @@ Each line's test is in the owning task below (1, 2 → Task 1; 3, 4 → Task 4; 
   - `parseMediaLink` returns `{ videoId: 'dQw4w9WgXcQ' }` for each of: `https://www.youtube.com/watch?v=dQw4w9WgXcQ`, `  https://youtube.com/watch?v=dQw4w9WgXcQ&list=PLx&index=3  `, `https://m.youtube.com/watch?v=dQw4w9WgXcQ`, `https://music.youtube.com/watch?v=dQw4w9WgXcQ&si=abc`, `https://youtu.be/dQw4w9WgXcQ?t=42`, `youtu.be/dQw4w9WgXcQ`, `https://www.youtube.com/shorts/dQw4w9WgXcQ`.
   - returns `null` for: `''`, `hello`, `--exec rm -rf /`, `https://evil.com/watch?v=dQw4w9WgXcQ`, `https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ`, `https://www.youtube.com/watch?v=short`, `https://www.youtube.com/playlist?list=PLx`, `https://www.youtube.com/watch?v=dQw4w9WgXcQ;ls`, `ftp://youtube.com/watch?v=dQw4w9WgXcQ`.
   - `canonicalVideoUrl('dQw4w9WgXcQ')` equals `https://www.youtube.com/watch?v=dQw4w9WgXcQ`.
-- [ ] **Step 2: Run** `pnpm --filter @musync/core test media-link` → FAIL (module missing).
+- [ ] **Step 2: Run** `pnpm --filter @earshare/core test media-link` → FAIL (module missing).
 - [ ] **Step 3: Implement** with `new URL()` (prepend `https://` when no scheme), allow only `http:`/`https:`, hostname exactly one of `youtube.com`, `www.youtube.com`, `m.youtube.com`, `music.youtube.com`, `youtu.be`; id must match `/^[A-Za-z0-9_-]{11}$/`.
 - [ ] **Step 4: Write failing tests** in `room.test.ts`: `createRoom` has `imports: []`; `importAdded` appends; `importUpdated` patches only the matching id; `importRemoved` removes it and leaves the queue untouched. In `protocol.test.ts`: `parseClientMessage` accepts `{type:'import',url:'x'}` and `{type:'importDismiss',id:'a'}`, rejects a `url` of 501 chars.
 - [ ] **Step 5: Run** core tests → FAIL. **Implement** the schema, actions and reducer cases. Run `pnpm -r typecheck`; fix every fixture that builds a `RoomState` by adding `imports: []`.
-- [ ] **Step 6: Run** `pnpm --filter @musync/core test` and `pnpm -r typecheck` → all pass.
+- [ ] **Step 6: Run** `pnpm --filter @earshare/core test` and `pnpm -r typecheck` → all pass.
 - [ ] **Step 7: Commit** `feat(core): link parsing and import entries in room state`
 
 ### Task 2: Storage.putFile and room-expiry hook
@@ -86,7 +86,7 @@ Each line's test is in the owning task below (1, 2 → Task 1; 3, 4 → Task 4; 
   - `RoomManager.onExpire(listener: (code: string) => void): () => void`, called when a room is deleted at expiry
 
 - [ ] **Step 1: Write failing tests:** LocalStorage `putFile` copies a temp file to `pathFor(key)`, returns its size, and `stat(key)` then matches; S3Storage `putFile` sends one `PutObjectCommand` with `Bucket`, `Key`, `ContentType`, `ContentLength` (use the existing S3 test's client mock pattern). Manager: with fake timers, after the last member leaves and `EMPTY_ROOM_TTL_MS` passes, the `onExpire` listener is called once with the code; not called if someone rejoins first.
-- [ ] **Step 2: Run** `pnpm --filter @musync/server test storage manager` → FAIL.
+- [ ] **Step 2: Run** `pnpm --filter @earshare/server test storage manager` → FAIL.
 - [ ] **Step 3: Implement.** Local: `mkdir` parent + `copyFile`. S3: `PutObjectCommand` with `Body: createReadStream(filePath)` and `ContentLength` from `stat`.
 - [ ] **Step 4: Run** → PASS. **Commit** `feat(server): storage putFile and room expiry hook`
 
@@ -115,7 +115,7 @@ Each line's test is in the owning task below (1, 2 → Task 1; 3, 4 → Task 4; 
   - `download` in `ok` mode returns a path ending `.m4a` inside `destDir`, `contentType: 'audio/mp4'`, `sizeBytes: 2048`; yt-dlp argv has `-f`, `bestaudio[ext=m4a]/bestaudio`, `--max-filesize`, `30M`.
   - `hang` mode with an aborted signal rejects with kind `failed` within 1 s and the child is killed.
   - `checkBinary('/nonexistent/yt-dlp', ['--version'])` resolves `false`.
-- [ ] **Step 3: Run** `pnpm --filter @musync/server test fetcher` → FAIL.
+- [ ] **Step 3: Run** `pnpm --filter @earshare/server test fetcher` → FAIL.
 - [ ] **Step 4: Implement** with `child_process.spawn` (no shell), collecting stdout/stderr, SIGKILL on abort. Download: yt-dlp to `<destDir>/source.%(ext)s`, then ffmpeg `-y -threads 1 -i <source> -vn -c:a copy -movflags +faststart <destDir>/audio.m4a`; if the source isn't `.m4a`, use `-c:a aac -b:a 160k` instead of `copy`.
 - [ ] **Step 5: Run** → PASS. **Commit** `feat(server): yt-dlp audio fetcher with error classification`
 
@@ -143,8 +143,8 @@ Each line's test is in the owning task below (1, 2 → Task 1; 3, 4 → Task 4; 
   - (Review Focus 3) room expires while job 1 runs and job 2 waits: job 2 is dropped without calling the fetcher; job 1's stored file is deleted (`stat` → null); no exception; temp dir removed.
   - (Review Focus 4) probe never resolves → after `probeTimeoutMs` the signal is aborted, entry `failed` with the failed copy, and the next job starts.
   - temp directories under `tmpRoot` are gone after success and after failure.
-- [ ] **Step 2: Run** `pnpm --filter @musync/server test import-service` → FAIL.
-- [ ] **Step 3: Implement.** Jobs in an array; a pump starts the next job when one settles. Each job gets its own `AbortController` and `mkdtemp(join(tmpRoot, 'musync-import-'))`. A download over `MAX_UPLOAD_BYTES` → `too_long`. Before applying any action, check the room and entry still exist; if the room is gone after upload, `storage.deletePrefix(trackKey(code, trackId))`. Non-`ImportError` failures map to `failed`. Log RSS in MB at job start and end, and the raw `detail` on failure.
+- [ ] **Step 2: Run** `pnpm --filter @earshare/server test import-service` → FAIL.
+- [ ] **Step 3: Implement.** Jobs in an array; a pump starts the next job when one settles. Each job gets its own `AbortController` and `mkdtemp(join(tmpRoot, 'earshare-import-'))`. A download over `MAX_UPLOAD_BYTES` → `too_long`. Before applying any action, check the room and entry still exist; if the room is gone after upload, `storage.deletePrefix(trackKey(code, trackId))`. Non-`ImportError` failures map to `failed`. Log RSS in MB at job start and end, and the raw `detail` on failure.
 - [ ] **Step 4: Run** → PASS. **Commit** `feat(server): import queue with limits, timeouts and cleanup`
 
 ### Task 5: Wire into config, gateway, health and startup
@@ -164,7 +164,7 @@ Each line's test is in the owning task below (1, 2 → Task 1; 3, 4 → Task 4; 
 
 - [ ] **Step 1: Write failing tests:** `loadConfig({})` → `imports.enabled === true`, paths `yt-dlp`/`ffmpeg`; `LINK_IMPORTS=off` → false. Gateway: an `import` message calls `start`, and a refusal string comes back as `{type:'error', code:'IMPORT_REJECTED', message}`; without `opts.imports` it replies with the disabled copy; in host mode a non-host gets `FORBIDDEN` (capability `upload`); `import` uses the chat token bucket (9 rapid imports → 8 reach `start`); `importDismiss` calls `dismiss`. Routes: `/health` returns `imports: true` / `false` per `extra`. Setup (Review Focus 5): `resolveImports` with a `check` that resolves false returns `undefined` and doesn't throw; with `LINK_IMPORTS=off` it never calls `check`; with `cookiesB64` it writes the decoded file with mode `0600` and passes its path to the fetcher.
 - [ ] **Step 2: Run** → FAIL. **Implement.** `index.ts` awaits `resolveImports` before `listen`, logs a warning when disabled because a binary is missing, and passes the service to `attachGateway` and `importsEnabled` to `buildApp`.
-- [ ] **Step 3: Run** `pnpm --filter @musync/server test && pnpm -r typecheck` → PASS. **Commit** `feat(server): accept link imports over the socket`
+- [ ] **Step 3: Run** `pnpm --filter @earshare/server test && pnpm -r typecheck` → PASS. **Commit** `feat(server): accept link imports over the socket`
 
 ### Task 6: Docker image, Render config and README
 
@@ -174,7 +174,7 @@ Each line's test is in the owning task below (1, 2 → Task 1; 3, 4 → Task 4; 
 - [ ] **Step 1:** Runtime stage: `apt-get install -y --no-install-recommends ffmpeg ca-certificates curl`, then fetch the `yt-dlp_linux` release binary to `/usr/local/bin/yt-dlp` and `chmod +x`, with `ARG YTDLP_VERSION=latest` (`latest` uses the `releases/latest/download/` path, otherwise `releases/download/${YTDLP_VERSION}/`). Remove apt lists.
 - [ ] **Step 2:** `render.yaml`: add `LINK_IMPORTS` (value `on`), `YTDLP_COOKIES` and `YTDLP_PROXY` (`sync: false`).
 - [ ] **Step 3:** README section "Adding songs from links": what it does, turning it off, updating yt-dlp (Render → Manual Deploy → Clear build cache & deploy), and exporting cookies.txt from a spare account then `base64 -w0 cookies.txt` into `YTDLP_COOKIES`. Say the account may get flagged, so never use a personal one.
-- [ ] **Step 4:** No Docker daemon here: verify `pnpm --filter @musync/server build` succeeds and note in the PR that Render builds the image first.
+- [ ] **Step 4:** No Docker daemon here: verify `pnpm --filter @earshare/server build` succeeds and note in the PR that Render builds the image first.
 - [ ] **Step 5: Commit** `build: ship yt-dlp and ffmpeg in the server image`
 
 ### Task 7: Web UI
@@ -194,9 +194,9 @@ Each line's test is in the owning task below (1, 2 → Task 1; 3, 4 → Task 4; 
   - `useServerStatus` with `/health` → `{ok:true,imports:true}` gives `{ status: 'up', imports: true }`.
   - `LinkImport`: hidden when `importsEnabled` is false or `useCan('upload')` is false; typing `hello` and pressing Add shows the bad_link copy and sends nothing; a valid link sends `{type:'import', url}` and clears the field; Enter submits; an `IMPORT_REJECTED` store error shows its message under the field.
   - `ImportRows`: `waiting` shows `Waiting…`; `fetching` with null title shows `Fetching…`, with a title shows the title and `Fetching…`; `failed` shows the error with `role="alert"` and a Dismiss button only for the adder or host, which calls `dismissImport(id)`; adder name shown like queue rows.
-- [ ] **Step 2: Run** `pnpm --filter @musync/web test` → FAIL.
+- [ ] **Step 2: Run** `pnpm --filter @earshare/web test` → FAIL.
 - [ ] **Step 3: Implement.** `LinkImport` sits under the upload button inside `Uploader`: a text input (`inputMode="url"`, placeholder from Global Constraints) and an Add button in the existing surface/line styles. `ImportRows` renders after the queue list (and the empty-queue message is hidden when imports exist), using the queue row look with a small spinner in place of the number.
-- [ ] **Step 4: Run** web tests, `pnpm -r typecheck`, `pnpm --filter @musync/web build` → PASS. **Commit** `feat(web): paste a link to add a song`
+- [ ] **Step 4: Run** web tests, `pnpm -r typecheck`, `pnpm --filter @earshare/web build` → PASS. **Commit** `feat(web): paste a link to add a song`
 
 ### Task 8: End-to-end
 

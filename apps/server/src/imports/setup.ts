@@ -27,7 +27,7 @@ export async function resolveImports(cfg: Config, deps: Deps): Promise<{ service
   }
   let cookiesFile: string | undefined
   if (imports.cookiesB64) {
-    cookiesFile = join(await mkdtemp(join(tmpdir(), 'musync-cookies-')), 'cookies.txt')
+    cookiesFile = join(await mkdtemp(join(tmpdir(), 'earshare-cookies-')), 'cookies.txt')
     await writeFile(cookiesFile, Buffer.from(imports.cookiesB64, 'base64'), { mode: 0o600 })
     await chmod(cookiesFile, 0o600)
   }

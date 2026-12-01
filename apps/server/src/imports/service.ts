@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MAX_IMPORT_SECONDS, MAX_UPLOAD_BYTES, parseMediaLink, type ImportEntry, type MediaLink, type Track } from '@musync/core'
+import { MAX_IMPORT_SECONDS, MAX_UPLOAD_BYTES, parseMediaLink, type ImportEntry, type MediaLink, type Track } from '@earshare/core'
 import type { RoomManager } from '../rooms/manager'
 import { trackKey, type Storage } from '../storage'
 import { ImportError, importErrorMessage } from './errors'
@@ -167,7 +167,7 @@ export class ImportService {
       const probe = await this.withTimeout(job, this.probeTimeoutMs, () => this.fetcher.probe(link, job.controller.signal))
       if (probe.durationSec > MAX_IMPORT_SECONDS) throw new ImportError('too_long', `duration ${probe.durationSec}s`)
       this.update(job, { title: probe.title })
-      dir = await mkdtemp(join(this.tmpRoot, 'musync-import-'))
+      dir = await mkdtemp(join(this.tmpRoot, 'earshare-import-'))
       const destDir = dir
       const audio = await this.withTimeout(job, this.downloadTimeoutMs, () => this.fetcher.download(link, destDir, job.controller.signal))
       if (audio.sizeBytes > MAX_UPLOAD_BYTES) throw new ImportError('too_long', `${audio.sizeBytes} bytes`)

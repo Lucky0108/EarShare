@@ -10,7 +10,7 @@ describe('LocalStorage', () => {
   let root: string
   let storage: LocalStorage
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'musync-'))
+    root = await mkdtemp(join(tmpdir(), 'earshare-'))
     storage = new LocalStorage(root, 'http://localhost:8080')
   })
   afterEach(() => rm(root, { recursive: true, force: true }))
@@ -56,24 +56,24 @@ describe('LocalStorage', () => {
 
 describe('S3Storage', () => {
   test('putFile sends one PutObject with the size and type', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'musync-'))
+    const dir = await mkdtemp(join(tmpdir(), 'earshare-'))
     const src = join(dir, 'a.m4a')
     await writeFile(src, Buffer.alloc(77))
-    const store = new S3Storage({ endpoint: 'https://e', bucket: 'musync', accessKeyId: 'k', secretAccessKey: 's' })
+    const store = new S3Storage({ endpoint: 'https://e', bucket: 'earshare', accessKeyId: 'k', secretAccessKey: 's' })
     const sent: Array<{ input: Record<string, unknown>; constructor: { name: string } }> = []
     ;(store as unknown as { client: { send: (c: never) => Promise<unknown> } }).client.send = async (c) => { sent.push(c); return {} }
     expect(await store.putFile('rooms/ABC234/t1', src, 'audio/mp4')).toEqual({ sizeBytes: 77 })
     expect(sent).toHaveLength(1)
     expect(sent[0]!.constructor.name).toBe('PutObjectCommand')
-    expect(sent[0]!.input).toMatchObject({ Bucket: 'musync', Key: 'rooms/ABC234/t1', ContentType: 'audio/mp4', ContentLength: 77 })
+    expect(sent[0]!.input).toMatchObject({ Bucket: 'earshare', Key: 'rooms/ABC234/t1', ContentType: 'audio/mp4', ContentLength: 77 })
     await rm(dir, { recursive: true, force: true })
   })
 
-  const s3 = new S3Storage({ endpoint: 'https://acct.r2.cloudflarestorage.com', bucket: 'musync', accessKeyId: 'k', secretAccessKey: 's' })
+  const s3 = new S3Storage({ endpoint: 'https://acct.r2.cloudflarestorage.com', bucket: 'earshare', accessKeyId: 'k', secretAccessKey: 's' })
   test('createUpload returns a presigned PUT url for the key', async () => {
     const up = await s3.createUpload('rooms/ABC234/t1', 'audio/mpeg', 10)
     expect(up.method).toBe('PUT')
-    expect(up.uploadUrl).toContain('/musync/rooms/ABC234/t1')
+    expect(up.uploadUrl).toContain('/earshare/rooms/ABC234/t1')
     expect(up.uploadUrl).toContain('X-Amz-Signature=')
     expect(up.headers).toEqual({ 'content-type': 'audio/mpeg' })
   })

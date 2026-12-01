@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { parseMediaLink } from '@musync/core'
+import { parseMediaLink } from '@earshare/core'
 import { ImportError } from '../src/imports/errors'
 import { resolveShortLink } from '../src/imports/shortlink'
 

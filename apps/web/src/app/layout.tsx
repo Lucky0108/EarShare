@@ -4,7 +4,7 @@ import '@fontsource-variable/space-grotesk'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Musync — every phone, one sound system',
+  title: 'EarShare — every phone, one sound system',
   description: 'Play the same song on every device in the room, perfectly in sync. No app to install.',
 }
 

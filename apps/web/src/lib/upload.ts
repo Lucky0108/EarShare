@@ -1,4 +1,4 @@
-import { validateUpload, type Track } from '@musync/core'
+import { validateUpload, type Track } from '@earshare/core'
 
 export class UploadError extends Error {}
 

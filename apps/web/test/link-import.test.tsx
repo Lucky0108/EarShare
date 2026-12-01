@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { ImportEntry } from '@musync/core'
+import type { ImportEntry } from '@earshare/core'
 import { LinkImport } from '@/components/room/LinkImport'
 import { ImportRows } from '@/components/room/ImportRows'
 import { mountRoom, roomState } from './room-helpers'

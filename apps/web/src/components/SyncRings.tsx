@@ -1,4 +1,4 @@
-/** The Musync motif: concentric rings radiating from a solid core. */
+/** The EarShare motif: concentric rings radiating from a solid core. */
 export function SyncRings({ size, active, dots = true }: { size: number; active: boolean; dots?: boolean }) {
   const ring = (scale: number, opacity: number, width = 1) => (
     <div className="absolute rounded-full border-accent" style={{ width: size * scale, height: size * scale, borderWidth: width, opacity }} />

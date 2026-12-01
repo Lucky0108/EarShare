@@ -44,7 +44,7 @@ export function Progress() {
         onKeyUp={commit}
         onBlur={() => setDrag(null)}
         style={{ ['--pct' as string]: `${(value / max) * 100}%` }}
-        className="musync-range h-[18px] w-full cursor-pointer appearance-none bg-transparent disabled:cursor-default"
+        className="earshare-range h-[18px] w-full cursor-pointer appearance-none bg-transparent disabled:cursor-default"
       />
       <div className="flex justify-between text-xs text-muted tabular-nums">
         <span>{formatTime(value)}</span>

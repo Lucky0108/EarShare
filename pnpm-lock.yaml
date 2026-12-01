@@ -26,7 +26,7 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: ^3.1182.0
         version: 3.1182.0
-      '@musync/core':
+      '@earshare/core':
         specifier: workspace:*
         version: link:../../packages/core
       fastify:
@@ -60,15 +60,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@earshare/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
       '@fontsource-variable/space-grotesk':
         specifier: ^5.3.0
         version: 5.3.0
-      '@musync/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       motion:
         specifier: ^11.18.2
         version: 11.18.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

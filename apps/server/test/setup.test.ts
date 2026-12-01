@@ -6,8 +6,8 @@ import { RoomManager } from '../src/rooms/manager'
 import { LocalStorage } from '../src/storage/local'
 
 describe('resolveImports', () => {
-  const manager = new RoomManager(new LocalStorage('/tmp/musync-setup-test', 'http://x'))
-  const storage = new LocalStorage('/tmp/musync-setup-test', 'http://x')
+  const manager = new RoomManager(new LocalStorage('/tmp/earshare-setup-test', 'http://x'))
+  const storage = new LocalStorage('/tmp/earshare-setup-test', 'http://x')
   afterEach(() => manager.dispose())
 
   test('turns imports off, without throwing, when a program is missing', async () => {

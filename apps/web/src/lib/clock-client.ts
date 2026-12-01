@@ -1,4 +1,4 @@
-import { ClockEstimator, clockSample } from '@musync/core'
+import { ClockEstimator, clockSample } from '@earshare/core'
 import type { ReconnectingSocket } from './socket'
 
 const BURST_COUNT = 10

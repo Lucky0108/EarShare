@@ -1,13 +1,20 @@
-import { randomName } from '@musync/core'
+import { randomName } from '@earshare/core'
 
-const DEVICE_KEY = 'musync.deviceId'
-const NAME_KEY = 'musync.name'
+const DEVICE_KEY = 'earshare.deviceId'
+const NAME_KEY = 'earshare.name'
+// Keys from before the rename, read once so people keep their name and device id.
+const LEGACY_PREFIX = 'musync.'
 const memory = new Map<string, string>()
 
 function read(key: string): string | null {
   try {
     const v = localStorage.getItem(key)
     if (v !== null) return v
+    const legacy = localStorage.getItem(LEGACY_PREFIX + key.slice(key.indexOf('.') + 1))
+    if (legacy !== null) {
+      localStorage.setItem(key, legacy)
+      return legacy
+    }
   } catch {
     // Storage blocked (private mode, sandboxed frame): fall back to memory.
   }

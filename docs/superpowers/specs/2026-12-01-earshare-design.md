@@ -1,10 +1,10 @@
-# Musync — Design
+# EarShare — Design
 
 Date: 2026-12-01 · Owner: Lakshay · Status: draft for approval
 
 ## 1. Intent
 
-Musync turns every phone and laptop in a room into one synchronized speaker system. Anyone opens the web app, creates or joins a room, uploads songs, and every connected device plays the same track at the same instant.
+EarShare turns every phone and laptop in a room into one synchronized speaker system. Anyone opens the web app, creates or joins a room, uploads songs, and every connected device plays the same track at the same instant.
 
 It's built entirely from scratch, with its own original, polished UI.
 
@@ -32,7 +32,7 @@ It's built entirely from scratch, with its own original, polished UI.
 
 ## 4. Anti-goals (failure even if it "works")
 
-- Code, branding, assets or a visual look that isn't original. Musync is Lakshay's own work, and every line is written fresh.
+- Code, branding, assets or a visual look that isn't original. EarShare is Lakshay's own work, and every line is written fresh.
 - Audible echo between devices in normal conditions on desktop Chrome.
 - iOS devices that silently never play. A blocked audio context must be surfaced with a clear "Tap to enable sound" step.
 
@@ -107,7 +107,7 @@ The server hands the client a short-lived presigned upload URL. The client uploa
 
 ## 9. UI direction
 
-The UI is an original visual identity for Musync. Before any screens are built, Lakshay will see a mockup of the main screens (landing/join, room, room map) and approve it.
+The UI is an original visual identity for EarShare. Before any screens are built, Lakshay will see a mockup of the main screens (landing/join, room, room map) and approve it.
 
 Screens:
 - **Landing:** create a room, or enter a code; shows your name with a re-roll button.

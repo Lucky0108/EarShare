@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { parseMediaLink } from '@musync/core'
+import { parseMediaLink } from '@earshare/core'
 import { useCan, useController, useRoomContext, useRoomState } from './RoomContext'
 
 const BAD_LINK = "That doesn't look like a YouTube or SoundCloud link."
